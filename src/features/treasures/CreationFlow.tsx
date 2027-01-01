@@ -1,0 +1,102 @@
+import { useState, type FormEvent } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { Camera } from 'lucide-react'
+import { Screen, ErrorMessage } from '../../components/Screen'
+import { Button, Field } from '../../components/ui'
+import { useDemo } from '../../demo/context'
+import { buildings, categories, defaultPlace, difficulties, type Category, type Difficulty, type Draft } from '../../demo/store'
+import { compressImage } from '../../demo/images'
+import { IllustrativeMap } from '../explore/IllustrativeMap'
+
+export function PhotoPicker({ value, onChange, label = 'Artwork photograph' }:
+  { value: string; onChange: (s: string) => void; label?: string }) {
+  const [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  return <div className="field"><span>{label}</span>
+    <label className="photo-picker">
+      {value ? <img src={value} alt="Selected photograph preview" /> : <Camera size={24} />}
+      <span>{busy ? 'Compressing image…' : value ? 'Replace photo' : 'Choose photo'}<small>JPEG, PNG or WebP · up to 150 KB after compression</small></span>
+      <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={async e => {
+        const file = e.target.files?.[0]; e.target.value = ''; if (!file) return
+        setBusy(true); setError('')
+        try { onChange(await compressImage(file)) } catch (err) { setError(err instanceof Error ? err.message : 'Image could not be processed.') }
+        finally { setBusy(false) }
+      }} />
+    </label><ErrorMessage>{error}</ErrorMessage>
+  </div>
+}
+export function CreationFlow() {
+  const { treasures, account, service, credit } = useDemo()
+  const [params] = useSearchParams()
+  const [openedAt] = useState(Date.now)
+  const editId = params.get('edit')
+  const existing = treasures.find(t => t.id === editId && t.creatorId === account?.id && t.status === 'Active')
+  const [draft, setDraft] = useState<Draft>(() => existing ? { ...existing } : {
+    title: '', category: 'Ceramic', story: '', clues: [''], difficulty: 'Moderate',
+    anonymous: !credit, image: '', place: defaultPlace(), expires: Date.now() + 30 * 86400000,
+  })
+  const [error, setError] = useState(''), [safe, setSafe] = useState(false)
+  const { pathname } = useLocation(), navigate = useNavigate()
+  const step = pathname.endsWith('/location') ? 2 : pathname.endsWith('/review') ? 3 : 1
+  const suffix = editId ? '?edit=' + encodeURIComponent(editId) : ''
+  const patch = (changes: Partial<Draft>) => { setDraft(d => ({ ...d, ...changes })); setError('') }
+  const place = (changes: Partial<Draft['place']>) => patch({ place: { ...draft.place, ...changes } })
+  function validateText() {
+    if (draft.title.trim().length < 3) throw new Error('Enter a title of at least 3 characters.')
+    if (draft.story.trim().length < 10) throw new Error('Enter a story of at least 10 characters.')
+    if (!draft.clues.some(c => c.trim())) throw new Error('Add at least one field clue.')
+  }
+  function submit(e: FormEvent) {
+    e.preventDefault(); setError('')
+    try {
+      validateText()
+      if (step === 1) { navigate('/hide/location' + suffix); return }
+      if (step === 2) { navigate('/hide/review' + suffix); return }
+      if (!safe) throw new Error('Confirm that the placement is safe and publicly accessible.')
+      const cleaned = { ...draft, clues: draft.clues.map(c => c.trim()).filter(Boolean), image: draft.image || '/artworks/terracotta.jpg' }
+      const t = existing ? (service.update(existing.id, cleaned), existing) : service.publish(cleaned)
+      navigate('/publish-confirmation', { state: { id: t.id, edited: !!existing } })
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not save treasure.') }
+  }
+  if (editId && !existing) return <Screen title="Edit treasure"><ErrorMessage>Treasure cannot be edited.</ErrorMessage><Link to="/my-treasures">Back to my treasures</Link></Screen>
+  return <Screen title={step === 1 ? (existing ? 'Edit treasure' : 'Hide a treasure') : step === 2 ? 'Select location' : 'Review & publish'}
+    step={step} back={step === 1 ? '/explore' : (step === 2 ? '/hide' : '/hide/location') + suffix}
+    action={<Button type="submit" form="creation-form" className="full">{step === 1 ? 'Continue to location →' : step === 2 ? 'Review & publish →' : existing ? 'Save changes' : 'Publish treasure'}</Button>}>
+    <form id="creation-form" onSubmit={submit} className="form-stack">
+      {step === 1 && <>
+        <PhotoPicker value={draft.image} onChange={image => patch({ image })} />
+        {!draft.image && <Button variant="secondary" onClick={() => patch({ image: '/artworks/terracotta.jpg' })}>Use sample artwork</Button>}
+        <Field label="Title" value={draft.title} maxLength={80} onChange={e => patch({ title: e.target.value })} required minLength={3} />
+        <div className="two-col"><label className="field">Category<select value={draft.category} onChange={e => patch({ category: e.target.value as Category })}>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
+          <label className="field">Difficulty<select value={draft.difficulty} onChange={e => patch({ difficulty: e.target.value as Difficulty })}>{difficulties.map(d => <option key={d}>{d}</option>)}</select></label></div>
+        <label className="field">Story<textarea value={draft.story} maxLength={1000} required minLength={10} onChange={e => patch({ story: e.target.value })} /></label>
+        {draft.clues.map((clue, i) => <Field key={i} label={`Field clue ${i + 1}`} value={clue} maxLength={200} onChange={e => patch({ clues: draft.clues.map((c, n) => n === i ? e.target.value : c) })} />)}
+        <Button variant="secondary" disabled={draft.clues.length >= 5} onClick={() => patch({ clues: [...draft.clues, ''] })}>Add clue</Button>
+        <label className="check-row"><input type="checkbox" checked={draft.anonymous} onChange={e => patch({ anonymous: e.target.checked })} /> Hide creator name</label>
+        <label className="field">Active duration<select value={Math.round((draft.expires - openedAt) / 86400000)} onChange={e => patch({ expires: openedAt + Number(e.target.value) * 86400000 })}>
+          {[7, 14, 30].map(n => <option value={n} key={n}>{n} days</option>)}</select></label>
+      </>}
+      {step === 2 && <>
+        <div className="segmented">{(['outdoor', 'indoor'] as const).map(mode => <Button key={mode} variant={draft.place.mode === mode ? 'primary' : 'ghost'} onClick={() => place({ mode })}>{mode === 'outdoor' ? 'Outdoor' : 'Indoor'}</Button>)}</div>
+        {draft.place.mode === 'outdoor' ? <>
+          <p className="muted">Illustrative map. Select a public search area. No real campus coordinates are used.</p>
+          <div className="location-map"><IllustrativeMap treasures={[]} selected={null} onSelect={() => {}} onPlace={(x, y) => place({ x, y })} placement={draft.place} /></div>
+          <label className="field">Public search radius · {draft.place.radius} m<input type="range" min="5" max="100" value={draft.place.radius} onChange={e => place({ radius: Number(e.target.value) })} /></label>
+          <div className="two-col">{(['x', 'y'] as const).map(axis => <label className="field" key={axis}>Zone {axis === 'x' ? 'horizontal' : 'vertical'} position
+            <input type="range" min="0" max="100" value={draft.place[axis]} onChange={e => place({ [axis]: Number(e.target.value) })} /></label>)}</div>
+        </> : <>
+          <label className="field">Building<select value={draft.place.building} onChange={e => place({ building: e.target.value })}>{buildings.map(b => <option key={b}>{b}</option>)}</select></label>
+          <label className="field">Floor<select value={draft.place.floor} onChange={e => place({ floor: e.target.value })}>{['Ground', '1', '2', '3'].map(f => <option key={f}>{f}</option>)}</select></label>
+          <Field label="Permitted room (optional)" value={draft.place.room} maxLength={60} onChange={e => place({ room: e.target.value })} />
+          <p className="muted">Indoor hunts use building and floor hints. Avoid restricted rooms.</p>
+        </>}
+      </>}
+      {step === 3 && <>
+        <div className="outlined"><small>Discovery code · Creator copy</small><p className="code-note">{existing ? existing.code : 'Generated on publish'}</p><p className="muted">Record the code from the confirmation screen and place it with the artwork.</p></div>
+        <div className="photo-preview"><img src={draft.image || '/artworks/terracotta.jpg'} alt="" /><span><small className="accent">{draft.category} · {draft.difficulty}</small><strong>{draft.title || 'Untitled'}</strong></span></div>
+        <p>{draft.story}</p><p className="muted">{draft.place.mode === 'outdoor' ? `Outdoor · ${draft.place.radius} m search zone` : `${draft.place.building} · Floor ${draft.place.floor}`}</p>
+        <label className="check-row"><input type="checkbox" checked={safe} onChange={e => setSafe(e.target.checked)} /> Safe, publicly accessible placement confirmed</label>
+      </>}
+      <ErrorMessage>{error}</ErrorMessage>
+    </form>
+  </Screen>
+}
