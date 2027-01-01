@@ -5,13 +5,14 @@ The architecture and Stitch design are approved. The frontend demo uses local fi
 ## Progress
 
 - Phase 4A deployed five migrations to the designated development project. Hosted RLS, authorization, PostGIS and concurrent-claim checks passed. The frontend remains in demo mode. See [verification results](PHASE_4A_VERIFICATION.md).
+- Phase 4B deployed closed-registration Auth configuration, image processing and quota migrations. Typed service adapters and hosted security tests are ready for a separately approved frontend integration. See [Phase 4B](PHASE_4B.md).
 
 - Frontend foundation and interactive demo routes are complete.
 - Explore, creation, discovery, archive, profile, demo accounts and moderation share a local service interface.
 - Automated service and geospatial tests cover validation, claims, ownership and moderation. Browser checks cover the two core journeys and responsive layouts.
 - Phase 3 adds MapLibre, a local OSM extract, opt-in device location, meter-based search zones and provisional boundary checks.
 - Geographic unit and Playwright tests cover boundary behavior, map interaction, location fallbacks and responsive layouts. Field GPS tests and campus access review remain pending.
-- Frontend integration, trusted image processing, production deployment and campus approval remain pending.
+- Frontend integration, scheduled cleanup operations, production deployment and campus approval remain pending.
 
 ## Delivery phases
 

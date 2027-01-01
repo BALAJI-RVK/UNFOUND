@@ -1,6 +1,6 @@
 # Phase 4A database foundation
 
-The five migrations are applied to the designated UNFOUND development project. Its Supabase label is `production`, so always verify the project reference before any hosted command. See [hosted verification](../docs/PHASE_4A_VERIFICATION.md). The frontend remains in demo mode.
+The migrations are applied to the designated UNFOUND development project. Its Supabase label is `production`, so always verify the project reference before any hosted command. See [Phase 4A verification](../docs/PHASE_4A_VERIFICATION.md) and [Phase 4B](../docs/PHASE_4B.md). The frontend remains in demo mode.
 
 ## Migration order
 
@@ -9,6 +9,8 @@ The five migrations are applied to the designated UNFOUND development project. I
 3. `20270101000300_treasure_rpc.sql` adds checked publication, claims, history, reporting and moderation RPCs.
 4. `20270101000400_private_storage.sql` defines private image buckets and denies browser access.
 5. `20270101000500_provisional_campus.sql` imports the OSM candidate with approval disabled.
+6. `20270101000600_image_service.sql` adds trusted image reservations, authorization and cleanup.
+7. `20270101000700_global_image_quota.sql` serializes and bounds global image reservations.
 
 Applied migrations are immutable. Add a new corrective migration for subsequent changes.
 
@@ -40,8 +42,8 @@ For local testing, use a separately configured disposable Supabase stack and run
 
 An authorized operator must verify the campus and manually provision the first administrator with verified membership and a matching `unfound_private.campus_roles` row. No administrator or student is seeded. Use `request_membership` for pending requests and `admin_set_membership` for review. Campus approval and approved-area polygons require institutional review.
 
-## Phase 4B requirements
+## Phase 4B operations
 
-The browser cannot read or write these Storage buckets. A trusted handler must authenticate callers, enforce campus membership and upload quotas, decode and re-encode images with metadata removed, validate dimensions and byte limits, upload using server-only credentials, and register validated asset metadata. Deliver authorized images through short-lived URLs. Restrict proof access to the finder, creator and authorized moderators as appropriate.
+The `image-service` Edge Function validates and re-encodes images. The browser cannot access the buckets directly. See [Phase 4B](../docs/PHASE_4B.md) for upload limits, authorization, cleanup and operator commands.
 
-Use a quarantine or transient upload pipeline. Delete abandoned uploads after 24 hours and unreferenced expired assets after 30 days subject to approved retention and moderation holds. Reconcile storage objects and asset rows using a trusted scheduled job. Prune old rate windows. Implement upload concurrency controls and network abuse limits before enabling uploads.
+Run `scripts/cleanup-images.mjs --execute` periodically from a trusted operator environment. No scheduler has been provisioned. Define retention for referenced assets and network-level abuse controls before a pilot.

@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed for approval. No infrastructure or application has been created. Use the requested stack with a small modular client and managed backend. Versions and deployment limits must be pinned and checked before implementation.
+The architecture is approved. The demo frontend remains separate from the deployed development database and image service. Phase 4B decisions and verification are recorded in [PHASE_4B.md](PHASE_4B.md). Use a small modular client and managed backend.
 
 ## System
 

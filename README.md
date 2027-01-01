@@ -4,7 +4,7 @@ UNFOUND is a mobile-first, campus-exclusive platform for physical treasure hunti
 
 ## Development status
 
-Phase 4A deployed the Supabase database security foundation to the designated development project. All five migrations and hosted authorization and concurrency checks passed. The frontend remains in demo mode and is not connected to the database. Campus geography remains provisional and publishing is disabled for it. See [the migration guide](supabase/README.md) and [hosted verification results](docs/PHASE_4A_VERIFICATION.md).
+Phase 4B adds invitation-based Auth, typed backend services and a trusted image service to the designated Supabase development project. Hosted security checks passed. The frontend remains in demo mode and is not connected to the database. Campus geography remains provisional and publishing is disabled for it. See [Phase 4B](docs/PHASE_4B.md), the [migration guide](supabase/README.md) and [Phase 4A verification](docs/PHASE_4A_VERIFICATION.md).
 
 The React frontend supports interactive treasure exploration, creation, claims, archives, personal management and moderation using fictional demo data. MapLibre renders a locally served OpenStreetMap extract of the proposed Vaddeswaram campus. The boundary is provisional and awaits owner approval. A standalone Campus Location Lab supports real device GPS experiments.
 

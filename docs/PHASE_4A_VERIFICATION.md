@@ -1,5 +1,7 @@
 # Phase 4A hosted verification
 
+This is the historical Phase 4A result. Phase 4B subsequently disabled public signup and added trusted image processing. See [Phase 4B](PHASE_4B.md).
+
 ## Target and deployment
 
 The approved development target is `zlscqmpfmkfrfjwqifsb`. Supabase labels it `production`. The linked reference and explicit CLI target matched. Before deployment, the catalog had no public application tables, UNFOUND private schema, auth users, Storage buckets or objects. The existing public RLS helper was attached to a Supabase event trigger. The five-migration dry run succeeded without seeds or role changes.
