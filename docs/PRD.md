@@ -1,0 +1,34 @@
+# UNFOUND product requirements
+
+## Purpose and scope
+
+UNFOUND helps verified KL University students hide and discover physical creative works in approved campus areas. Examples include artwork, letters, books and handmade objects. The experience combines public search areas, riddles and clues with a secret code placed with the physical item. Build a distinct identity through Google Stitch. The reference concept is physical art discovery at Hidden Art Club; its homepage was inaccessible during review. No branding, assets or interface are approved for reuse.
+
+The MVP serves one campus with a configurable boundary. Chat, payments, complex AI, AR, native apps and advanced gamification are excluded. All placements must be safe and publicly accessible within permitted areas. No private, restricted, hazardous or disruptive locations.
+
+## Users and acceptance criteria
+
+| Story | Acceptance criteria |
+|---|---|
+| As a student, I want verified access | A confirmed institutional email and approved campus membership are required for campus data. Unverified, suspended and expired members are denied. Email domain and renewal policy require university confirmation. |
+| As a student, I want to explore | A responsive map and accessible list show active treasures in public search areas. Category filters agree in both views. Loading, empty and error states are usable. |
+| As a hunter, I want clues | Detail shows title, description, category, difficulty, clues and outdoor zone or building and floor. Private hiding coordinates never appear in public responses. |
+| As a creator, I want to place a treasure | Outdoor placement supports a manually selected search area and boundary validation. Indoor placement uses an approved building, floor and optional permitted room. Reject unsafe placements and more than three concurrent active treasures. |
+| As a creator, I want anonymity | A public anonymous label hides creator identity from other students. The server retains ownership for moderation and claims. |
+| As a finder, I want to claim a find | A valid secret code creates one claim atomically. Invalid or repeated attempts do not reveal the code or create duplicate claims. Optional photo proof and creator confirmation are supported. |
+| As a student, I want history | Only the owner can see personal discovery and creation history with current status. |
+| As a creator, I want to manage a placement | Active treasures can become missing or expired. Claimed treasures cannot be claimed again. Pending confirmation is shown separately from the treasure state. |
+| As a student, I want to report a problem | A report records a reason and optional details without exposing private information. Moderators can review and remove unsafe content and suspend access. |
+| As a mobile user, I want an installable experience | Supported browsers can install the PWA over HTTPS. Core navigation works without location permission. Offline state is clear and claims require connectivity. |
+
+## Rules and flows
+
+Creation requires a safety acknowledgement, title, description, category, difficulty, clues, location and a generated secret code placed with the object. Limit text lengths and allowed categories through a shared contract. Optional photos and avatars follow the limits in COST_AND_SCALING.md. Show the code once to the creator and instruct them to keep it private.
+
+Treasure states are active, claimed, missing and expired. A valid code creates a pending claim when creator confirmation is required, otherwise a confirmed claim. Reserve the treasure while pending to prevent races. Creator approval marks it claimed. Rejection or timeout releases the reservation if still eligible. Confirmed claims are final except audited moderator corrections. Define pending timeout and expiry policy before implementation.
+
+Reports enter a moderation queue with reason, status and timestamps. Moderators may hide content, mark missing or suspend accounts with an audit reason. Provide an appeal contact through the university. Do not show reporter identity publicly.
+
+## Quality and launch gates
+
+Meet WCAG 2.2 AA targets for core flows, keyboard access and reduced motion. Test narrow screens, slow networks, permission denial and low accuracy. Target usable list content within 2.5 seconds on a representative midrange mobile device over a throttled connection, subject to measurement. Test authorization across users and campuses, claim races and upload validation. Obtain campus permission, approved geometry and Stitch design approval before launch or application implementation as appropriate.

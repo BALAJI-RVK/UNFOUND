@@ -1,0 +1,36 @@
+# Security and privacy
+
+## Trust boundaries
+
+Treat the browser, uploaded files, GPS and client supplied identifiers as untrusted. Enforce authorization in database policies and trusted handlers. Keep service credentials server side and out of logs. Public here means visible to verified campus members, not the open internet.
+
+## Identity and access
+
+Confirm the university email domain and eligibility with KL University. Require email confirmation and trusted membership activation. Domain ownership alone may include staff or former students, so define a renewal and revocation process. Disable anonymous sign in for protected access. Never trust editable user metadata for roles. Require stronger authentication for moderators and audit their actions.
+
+Use RLS for active campus membership and ownership. Keep private placements, email addresses, role grants and code verifiers outside exposed projections. Anonymity hides identity from peers while preserving accountability to authorized moderators. Avoid exposing owner IDs through joins, media paths or claim responses.
+
+## Discovery and abuse
+
+Generate high entropy random discovery codes on the server. Deliver once to the creator for placement with the object. Store a keyed verifier using a server held secret, with constant time comparison in a trusted handler. Never log codes. Rotate or revoke compromised codes. Rate limit by account and treasure plus network signals, with bounded retry windows and generic errors. Apply limits to creation, reports and uploads too.
+
+Verify the code before a trusted atomic claim transaction. Recheck membership, expiry, state and verifier version under lock. Restrict the claim transaction to trusted callers so clients cannot bypass code verification. Enforce uniqueness for live claims. For creator confirmation, reserve pending claims with a timeout and prevent self claims. GPS alone cannot authorize a claim. Code sharing and physical theft remain possible. Use reports and optional proof to investigate.
+
+## Uploads and moderation
+
+Allow only image uploads to private quarantine with short lived authorization. Decode and validate actual content, size, dimensions and format on trusted infrastructure. Re-encode to WebP, strip metadata including EXIF and reject malformed or oversized files. Enforce byte limits before decoding and resource limits during decoding. Serve approved images through authorized short lived URLs. Clean up abandoned uploads.
+
+Require safe placement acknowledgement and provide reporting for hazards, harassment, privacy and missing items. Moderators can hide content and suspend membership with an audit reason. Limit access to proof photos and avoid faces or identifying details. Define retention and appeals with university stakeholders before launch.
+
+## Threat review
+
+| Threat | Mitigation |
+|---|---|
+| Cross campus access or privilege escalation | RLS, trusted membership and role records, negative authorization tests |
+| Location scraping | Independent public zones, no private points in responses, request limits |
+| Duplicate or fraudulent claims | Secret verification, rate limits, row locks, unique constraints, review |
+| Malicious uploads | Quarantine, content decoding and limits, metadata removal |
+| Unsafe placements | Approved area rules, reporting, rapid moderation and removal |
+| Account takeover | Confirmed email, session protection, moderator MFA, revocation |
+
+Review retention, incident response, regional data handling and institutional approval before pilot. Redact logs and never store continuous location history. See [Supabase storage access control](https://supabase.com/docs/guides/storage/security/access-control) and [production security checklist](https://supabase.com/docs/guides/security/production-checklist).
