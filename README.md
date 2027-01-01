@@ -4,6 +4,8 @@ UNFOUND is a mobile-first, campus-exclusive platform for physical treasure hunti
 
 ## Development status
 
+Phase 4A adds a proposed Supabase schema and security foundation under `supabase/`. The client remains in demo mode. Hosted migrations are unapplied. See [the migration and test guide](supabase/README.md) for review and local verification.
+
 The React frontend supports interactive treasure exploration, creation, claims, archives, personal management and moderation using fictional demo data. MapLibre renders a locally served OpenStreetMap extract of the proposed Vaddeswaram campus. The boundary is provisional and awaits owner approval. A standalone Campus Location Lab supports real device GPS experiments.
 
 The demo starts as a student. Open Profile and select **Switch demo account** to try the second student or administrator. Publish as one student and claim as the other using the displayed demo code. Demo changes and selected images live in memory and reset on refresh. Authentication and authorization are simulations and provide no production security. No backend or external map service is connected.

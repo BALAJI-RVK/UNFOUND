@@ -1,5 +1,15 @@
 # Security and privacy
 
+## Phase 4A review
+
+The proposed migrations use RLS and explicit grants for exposed tables. Private tables have no browser grants. Checked security-definer RPCs use an empty search path and fully qualified objects. Membership and administrator roles are operator controlled. Publication requires an approved boundary, approved placement policy and approved area or indoor building and floor. The seeded campus is provisional and cannot publish.
+
+Discovery codes use 128 random bits and store only SHA-256 verifiers. The code is returned at creation. Claims lock the treasure and use a unique live-claim index. Failed guesses return normally so database rate counters persist. Database digest comparison is not guaranteed constant-time. Add a trusted constant-time verifier and network-level abuse controls in Phase 4B if required by the security review.
+
+Private Storage buckets deny direct browser access. Bucket limits constrain declared MIME type and bytes only. Trusted image decoding, metadata removal, quotas, authorized delivery and cleanup remain Phase 4B work. No production upload pipeline is enabled.
+
+SQL syntax was parsed and a remote migration dry run completed. Docker was unavailable, so migrations, RLS, concurrency and PostGIS behavior have not been executed against a Supabase database. Run the [local tests](../supabase/README.md) before approval. The CLI labelled the linked project production, so its intended development designation requires confirmation.
+
 ## Trust boundaries
 
 Treat the browser, uploaded files, GPS and client supplied identifiers as untrusted. Enforce authorization in database policies and trusted handlers. Keep service credentials server side and out of logs. Public here means visible to verified campus members, not the open internet.

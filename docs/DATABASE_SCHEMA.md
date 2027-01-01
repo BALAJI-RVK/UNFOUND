@@ -1,5 +1,11 @@
 # Proposed database schema
 
+## Phase 4A implementation
+
+The versioned SQL in [supabase/migrations](../supabase/migrations) is the current proposed schema. It has not been applied to the hosted project. Universities, campuses, profiles, memberships, buildings, floors, treasures, clues, claims and reports are relational tables. Roles, approved areas, placements, code verifiers, asset metadata, moderation audit records and rate counters live in `unfound_private`.
+
+Authenticated clients have direct access only to their own profile and membership and approved campus reference data. Treasure projections and mutations use checked RPCs. The seeded Vaddeswaram boundary is provisional, with placement approval disabled and no approved areas. See [the migration guide](../supabase/README.md) for bootstrap and verification.
+
 Use UUID primary keys, UTC timestamps and foreign keys. This is a logical proposal for review, not a migration.
 
 | Table | Fields and relationships |

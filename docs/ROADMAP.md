@@ -4,6 +4,8 @@ The architecture and Stitch design are approved. The frontend demo uses local fi
 
 ## Progress
 
+- Phase 4A adds proposed database migrations, restricted Storage configuration, a typed optional Supabase client and reproducible SQL tests. The demo remains active. Hosted migrations await schema and security approval.
+
 - Frontend foundation and interactive demo routes are complete.
 - Explore, creation, discovery, archive, profile, demo accounts and moderation share a local service interface.
 - Automated service and geospatial tests cover validation, claims, ownership and moderation. Browser checks cover the two core journeys and responsive layouts.
