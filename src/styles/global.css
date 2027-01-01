@@ -253,3 +253,21 @@ input[type=checkbox], input[type=range] { accent-color: var(--accent); }
 .chips .button, .segmented a { min-height: 44px; }
 .segmented a { display: inline-flex; align-items: center; }
 .dialog { max-height: 90dvh; overflow: auto; }
+.skeleton {
+  height: 1.25rem;
+  width: min(18rem, 80%);
+  border-radius: .4rem;
+  background: var(--surface-muted, #e7e5df);
+}
+.offline-notice {
+  padding: .65rem 1rem;
+  background: #f4e6cf;
+  color: #493719;
+  text-align: center;
+  font-size: .875rem;
+}
+.private-position {
+  background: #553d92;
+  border: 2px solid white;
+  pointer-events: none;
+}

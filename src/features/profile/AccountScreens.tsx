@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ArrowRight, LogOut, Shield } from 'lucide-react'
 import { ActionLink, ErrorMessage, Screen } from '../../components/Screen'
@@ -7,7 +7,7 @@ import { useDemo } from '../../demo/context'
 import { accounts, statuses, type Status } from '../../demo/store'
 import { ArtworkRow } from '../treasures/Details'
 
-export function Archive() {
+export function Archive({ extra, more, hasPending = false }: { extra?: ReactNode; more?: ReactNode; hasPending?: boolean }) {
   const { treasures, claims, account } = useDemo()
   const [params, setParams] = useSearchParams(), mine = params.get('mine') === '1'
   const items = treasures.filter(t => t.status === 'Claimed' && !t.hidden &&
@@ -19,7 +19,9 @@ export function Archive() {
       <small className="accent">{t.category} · {t.place.mode}</small><h2><Link to={`/treasures/${t.id}`}>{t.title}</Link></h2><p>{t.story}</p>
       <small>{claims.some(c => c.treasureId === t.id && c.finderId === account?.id) ? 'Found by you' : 'Community find'}</small>
     </article>)}
-    {!items.length && <p role="status">No finds yet. <Link className="accent" to="/explore">Explore treasures</Link></p>}
+    {extra}
+    {!items.length && !hasPending && <p role="status">No finds yet. <Link className="accent" to="/explore">Explore treasures</Link></p>}
+    {more}
   </main>
 }
 export function Profile() {

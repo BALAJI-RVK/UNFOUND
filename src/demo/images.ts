@@ -1,4 +1,4 @@
-export async function compressImage(file: File): Promise<string> {
+export async function compressImage(file: File, maxBytes = 150_000): Promise<string> {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Choose a JPEG, PNG or WebP image.')
   if (file.size > 15_000_000) throw new Error('Choose an image smaller than 15 MB.')
   const bitmap = await createImageBitmap(file)
@@ -13,7 +13,7 @@ export async function compressImage(file: File): Promise<string> {
       ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
       for (const quality of [.85, .7, .55, .4]) {
         const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/webp', quality))
-        if (blob && blob.type === 'image/webp' && blob.size <= 150_000) {
+        if (blob && blob.type === 'image/webp' && blob.size <= maxBytes) {
           return await new Promise<string>((resolve, reject) => {
             const reader = new FileReader()
             reader.onload = () => resolve(String(reader.result))
@@ -24,6 +24,6 @@ export async function compressImage(file: File): Promise<string> {
       }
       scale *= .75
     }
-    throw new Error('Could not compress this image below 150 KB.')
+    throw new Error(`Could not compress this image below ${Math.round(maxBytes / 1000)} KB.`)
   } finally { bitmap.close() }
 }

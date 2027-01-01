@@ -1,0 +1,315 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { ActionLink, ErrorMessage, Screen } from '../../components/Screen'
+import { Button, Field, Overlay } from '../../components/ui'
+import { useDemo } from '../../demo/context'
+import { categories, defaultPlace, difficulties, statuses, type Category, type Difficulty, type Draft, type Status } from '../../demo/store'
+import { distance, type LngLat } from '../../geo/geometry'
+import { useLive } from '../../services/live/LiveProvider'
+import { draftSchema } from '../../services/live/models'
+import { imageBlob, uploadWithProgress } from '../../services/live/uploads'
+import type { TreasureInput } from '../../services/backend'
+import { GeographicMap } from '../explore/GeographicMap'
+import { ArtworkRow } from '../treasures/Details'
+import { PhotoPicker } from '../treasures/CreationFlow'
+import { Archive } from '../profile/AccountScreens'
+
+const safeErrors = new Set([
+  'Select a public search zone and a private hiding point.',
+  'Check the title, story, clues and expiry.',
+  'The private point must be inside the zone and over 1 m from its center.',
+  'Choose an approved building and floor.', 'Confirm safe placement before publishing.',
+  'Unable to claim. Check the code and availability.', 'Too many attempts. Try again later.',
+  'Upload interrupted. Check your connection and retry.', 'Upload limit reached. Try again later.',
+  'Image upload failed. Check the image and retry.', 'Invalid or unapproved placement',
+  'Campus placement policy is not approved', 'Active treasure limit reached', 'Publication limit reached',
+])
+const failure = (e: unknown) => e instanceof Error && safeErrors.has(e.message)
+  ? e.message : 'The request could not be completed. Check your connection and retry.'
+
+export function LiveCreation() {
+  const live = useLive(), { treasures, account } = useDemo(), [params] = useSearchParams()
+  const editId = params.get('edit'), existing = treasures.find(t => t.id === editId && t.creatorId === account?.id && t.status === 'Active' && !t.hidden)
+  if (editId) return existing ? <LiveEdit id={existing.id} /> : <Screen title="Edit treasure"><p>Treasure cannot be edited.</p><ActionLink to="/my-treasures">My treasures</ActionLink></Screen>
+  if (!live.canPublish) return <Screen title="Hide a treasure"><h1>Publishing unavailable</h1>
+    <p>The campus boundary and placement policy must be approved before treasures can be published.</p><ActionLink to="/explore">Return to explore</ActionLink></Screen>
+  return <NewTreasure />
+}
+
+function NewTreasure() {
+  const live = useLive(), { pathname } = useLocation(), navigate = useNavigate()
+  const step = pathname.endsWith('/location') ? 2 : pathname.endsWith('/review') ? 3 : 1
+  const [draft, setDraft] = useState<Draft>(() => ({ title: '', category: 'Ceramic', story: '', clues: [''],
+    difficulty: 'Moderate', anonymous: false, image: '', place: defaultPlace(), expires: Date.now() + 30 * 86400000 }))
+  const [privatePoint, setPrivatePoint] = useState<LngLat>(), [zoneChosen, setZoneChosen] = useState(false)
+  const [target, setTarget] = useState<'zone' | 'private'>('zone'), [safe, setSafe] = useState(false)
+  const [confirmClaim, setConfirmClaim] = useState(false), [error, setError] = useState('')
+  const [busy, setBusy] = useState(false), [progress, setProgress] = useState(0)
+  const [requestId] = useState(() => crypto.randomUUID())
+  const uploaded = useRef<{ image: string; id: string } | null>(null)
+  const inFlight = useRef(false)
+  const patch = (change: Partial<Draft>) => { setDraft(d => ({ ...d, ...change })); setError('') }
+  const place = (change: Partial<Draft['place']>) => patch({ place: { ...draft.place, ...change } })
+  const building = live.names.buildings.find(b => b.id === draft.place.building)
+  const floors = live.names.floors.filter(f => f.building_id === building?.id)
+  function chooseBuilding(id: string) {
+    place({ building: id, floor: live.names.floors.find(f => f.building_id === id)?.id ?? '' })
+  }
+  function validate() {
+    const parsed = draftSchema.safeParse({ ...draft, clues: draft.clues.map(c => c.trim()).filter(Boolean) })
+    if (!parsed.success) throw new Error('Check the title, story, clues and expiry.')
+  }
+  async function submit(e: FormEvent) {
+    e.preventDefault(); if (inFlight.current) return
+    setError('')
+    try {
+      validate()
+      if (step === 1) { navigate('/hide/location'); return }
+      if (draft.place.mode === 'outdoor') {
+        if (!zoneChosen || !privatePoint) throw new Error('Select a public search zone and a private hiding point.')
+        const separation = distance(draft.place.center, privatePoint)
+        if (separation <= 1 || separation > draft.place.radius) throw new Error('The private point must be inside the zone and over 1 m from its center.')
+      } else if (!building || !floors.some(f => f.id === draft.place.floor)) throw new Error('Choose an approved building and floor.')
+      if (step === 2) { navigate('/hide/review'); return }
+      if (!safe || !live.session || !live.campus) throw new Error('Confirm safe placement before publishing.')
+      inFlight.current = true; setBusy(true); setProgress(0)
+      let photo: string | undefined
+      if (draft.image) {
+        if (uploaded.current?.image === draft.image) photo = uploaded.current.id
+        else {
+          photo = await uploadWithProgress('treasure-photos', await imageBlob(draft.image), live.session, setProgress)
+          uploaded.current = { image: draft.image, id: photo }
+        }
+      }
+      const common = { title: draft.title.trim(), description: draft.story.trim(), category: draft.category,
+        difficulty: draft.difficulty, anonymous: draft.anonymous, expires_at: new Date(draft.expires).toISOString(),
+        safe_placement_confirmed: true as const, clues: draft.clues.map(c => c.trim()).filter(Boolean),
+        photo_id: photo, requires_confirmation: confirmClaim }
+      const input: TreasureInput = draft.place.mode === 'outdoor'
+        ? { ...common, placement_type: 'outdoor', zone_lon: draft.place.center[0], zone_lat: draft.place.center[1],
+          point_lon: privatePoint![0], point_lat: privatePoint![1], radius: draft.place.radius }
+        : { ...common, placement_type: 'indoor', building_id: draft.place.building, floor_id: draft.place.floor, room_hint: draft.place.room || undefined }
+      const result = await live.backend.treasures.publishOnce(live.campus.id, requestId, input)
+      live.setPublication({ id: result.id, code: result.discoveryCode })
+      await live.refresh()
+      navigate('/publish-confirmation', { replace: true })
+    } catch (err) { setError(failure(err)) }
+    finally { inFlight.current = false; setBusy(false) }
+  }
+  return <Screen title={step === 1 ? 'Hide a treasure' : step === 2 ? 'Select location' : 'Review & publish'}
+    step={step} back={step === 1 ? '/explore' : step === 2 ? '/hide' : '/hide/location'}
+    action={<Button type="submit" form="live-create" className="full" disabled={busy}>
+      {busy ? `Publishing… ${progress}%` : step === 1 ? 'Continue to location →' : step === 2 ? 'Review & publish →' : 'Publish treasure'}</Button>}>
+    <form id="live-create" className="form-stack" onSubmit={submit}>
+      {step === 1 && <>
+        <PhotoPicker value={draft.image} onChange={image => patch({ image })} />
+        <Field label="Title" value={draft.title} minLength={3} maxLength={80} required onChange={e => patch({ title: e.target.value })} />
+        <div className="two-col"><label className="field">Category<select value={draft.category} onChange={e => patch({ category: e.target.value as Category })}>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
+          <label className="field">Difficulty<select value={draft.difficulty} onChange={e => patch({ difficulty: e.target.value as Difficulty })}>{difficulties.map(d => <option key={d}>{d}</option>)}</select></label></div>
+        <label className="field">Story<textarea value={draft.story} minLength={10} maxLength={1000} required onChange={e => patch({ story: e.target.value })} /></label>
+        {draft.clues.map((clue, i) => <Field key={i} label={`Field clue ${i + 1}`} value={clue} maxLength={200} onChange={e => patch({ clues: draft.clues.map((c, n) => n === i ? e.target.value : c) })} />)}
+        <Button variant="secondary" disabled={draft.clues.length >= 5} onClick={() => patch({ clues: [...draft.clues, ''] })}>Add clue</Button>
+        <label className="check-row"><input type="checkbox" checked={draft.anonymous} onChange={e => patch({ anonymous: e.target.checked })} /> Hide creator name</label>
+        <label className="check-row"><input type="checkbox" checked={confirmClaim} onChange={e => setConfirmClaim(e.target.checked)} /> Require creator confirmation of claims</label>
+        <label className="field">Active duration<select defaultValue="30" onChange={e => patch({ expires: Date.now() + Number(e.target.value) * 86400000 })}>
+          {[7, 14, 30].map(n => <option key={n} value={n}>{n} days</option>)}</select></label>
+      </>}
+      {step === 2 && <>
+        <div className="segmented">{(['outdoor', 'indoor'] as const).map(mode => <Button key={mode} variant={draft.place.mode === mode ? 'primary' : 'ghost'} onClick={() => place({ mode })}>{mode === 'outdoor' ? 'Outdoor' : 'Indoor'}</Button>)}</div>
+        {draft.place.mode === 'outdoor' ? <>
+          <p className="muted">Select the public search center and a separate private hiding point. The local map covers the KL University area.</p>
+          <div className="chips">{(['zone', 'private'] as const).map(t => <Button key={t} variant={target === t ? 'primary' : 'secondary'} onClick={() => setTarget(t)}>{t === 'zone' ? 'Public search center' : 'Private hiding point'}</Button>)}</div>
+          <div className="location-map"><GeographicMap treasures={[]} selected={null} onSelect={() => {}}
+            placement={{ ...draft.place, privatePoint }} onPlace={p => {
+              if (target === 'zone') { place({ center: p }); setZoneChosen(true) } else setPrivatePoint(p)
+            }} /></div>
+          <p className="muted" role="status">Public center {zoneChosen ? 'selected' : 'needed'} · Private point {privatePoint ? 'selected' : 'needed'}</p>
+          <label className="field">Public search radius · {draft.place.radius} m<input type="range" min="5" max="100" value={draft.place.radius} onChange={e => place({ radius: Number(e.target.value) })} /></label>
+        </> : <>
+          <label className="field">Building<select value={draft.place.building} onChange={e => chooseBuilding(e.target.value)}>
+            <option value="">Select approved building</option>{live.names.buildings.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+          <label className="field">Floor<select value={draft.place.floor} onChange={e => place({ floor: e.target.value })}>
+            <option value="">Select approved floor</option>{floors.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}</select></label>
+          <Field label="Permitted room (optional)" value={draft.place.room} maxLength={100} onChange={e => place({ room: e.target.value })} />
+        </>}
+      </>}
+      {step === 3 && <>
+        <div className="photo-preview"><img src={draft.image || '/artworks/placeholder.svg'} alt="" /><span><small className="accent">{draft.category} · {draft.difficulty}</small><strong>{draft.title}</strong></span></div>
+        <p>{draft.story}</p><p className="muted">{draft.place.mode === 'outdoor' ? `Outdoor · ${draft.place.radius} m search zone` : `${building?.name} · Floor ${floors.find(f => f.id === draft.place.floor)?.label}`}</p>
+        <p>Record the discovery code shown after publishing and place it with the treasure.</p>
+        <label className="check-row"><input type="checkbox" checked={safe} onChange={e => setSafe(e.target.checked)} /> Safe, publicly accessible placement confirmed</label>
+      </>}
+      <ErrorMessage>{error}</ErrorMessage>
+    </form>
+  </Screen>
+}
+
+function LiveEdit({ id }: { id: string }) {
+  const live = useLive(), { treasures } = useDemo(), navigate = useNavigate()
+  const item = treasures.find(t => t.id === id)!
+  const [title, setTitle] = useState(item.title), [story, setStory] = useState(item.story)
+  const [clues, setClues] = useState(item.clues), [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  async function save(e: FormEvent) {
+    e.preventDefault(); if (busy) return
+    const parsed = draftSchema.safeParse({ ...item, title, story, clues })
+    if (!parsed.success) { setError('Check the title, story and clues.'); return }
+    setBusy(true)
+    try { await live.backend.treasures.edit(id, title.trim(), story.trim(), clues.map(c => c.trim())); await live.refresh(); navigate('/my-treasures') }
+    catch { setError('Changes could not be saved. Try again.') } finally { setBusy(false) }
+  }
+  return <Screen title="Edit treasure" back="/my-treasures" action={<Button type="submit" form="edit-live" disabled={busy}>Save changes</Button>}>
+    <form className="form-stack" id="edit-live" onSubmit={save}>
+      <Field label="Title" value={title} maxLength={80} onChange={e => setTitle(e.target.value)} required />
+      <label className="field">Story<textarea value={story} maxLength={1000} onChange={e => setStory(e.target.value)} required /></label>
+      {clues.map((c, i) => <Field key={i} label={`Field clue ${i + 1}`} value={c} maxLength={200} onChange={e => setClues(clues.map((x, n) => n === i ? e.target.value : x))} />)}
+      <Button variant="secondary" disabled={clues.length >= 5} onClick={() => setClues([...clues, ''])}>Add clue</Button>
+      <ErrorMessage>{error}</ErrorMessage>
+    </form>
+  </Screen>
+}
+
+export function LiveReport() {
+  const { id } = useParams(), live = useLive()
+  const [reason, setReason] = useState<'safety' | 'missing' | 'privacy' | 'abuse' | 'other'>('safety')
+  const [details, setDetails] = useState(''), [error, setError] = useState(''), [done, setDone] = useState(false), [busy, setBusy] = useState(false)
+  async function submit(e: FormEvent) {
+    e.preventDefault(); if (!id || busy) return
+    setBusy(true); setError('')
+    try { const result = await live.backend.moderation.report(id, reason, details); if (!result) throw new Error(); setDone(true) }
+    catch { setError('Report could not be submitted. You may already have an open report or have reached the limit.') }
+    finally { setBusy(false) }
+  }
+  if (done) return <p role="status">Report submitted for review.</p>
+  return <form className="form-stack" onSubmit={submit}>
+    <label className="field">Reason<select value={reason} onChange={e => setReason(e.target.value as typeof reason)}>
+      {([['safety', 'Safety concern'], ['missing', 'Missing item'], ['privacy', 'Privacy concern'], ['abuse', 'Abuse'], ['other', 'Other']] as const).map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></label>
+    <label className="field">Details (optional)<textarea maxLength={500} value={details} onChange={e => setDetails(e.target.value)} /></label>
+    <ErrorMessage>{error}</ErrorMessage><Button type="submit" disabled={busy}>Submit report</Button>
+  </form>
+}
+
+export function LiveClaim() {
+  const { id } = useParams(), { treasures, account, now } = useDemo(), live = useLive(), navigate = useNavigate()
+  const t = treasures.find(x => x.id === id)
+  const [code, setCode] = useState(''), [proof, setProof] = useState(''), [error, setError] = useState('')
+  const [busy, setBusy] = useState(false), [progress, setProgress] = useState(0)
+  const uploaded = useRef<{ image: string; id: string } | null>(null)
+  async function submit(e: FormEvent) {
+    e.preventDefault(); if (!id || busy || !live.session) return
+    if (!/^[0-9a-f]{32}$/i.test(code.trim())) { setError('Enter the 32-character discovery code.'); return }
+    setBusy(true); setError('')
+    try {
+      let proofId: string | undefined
+      if (proof) {
+        if (uploaded.current?.image === proof) proofId = uploaded.current.id
+        else { proofId = await uploadWithProgress('discovery-proofs', await imageBlob(proof), live.session, setProgress); uploaded.current = { image: proof, id: proofId } }
+      }
+      const result = await live.backend.discovery.claim(id, code.trim(), proofId)
+      if (!result.ok) throw new Error(result.error === 'Try again later' ? 'Too many attempts. Try again later.' : 'Unable to claim. Check the code and availability.')
+      setCode(''); await live.refresh()
+      navigate('/discovery/success', { replace: true, state: { id, status: result.status } })
+    } catch (err) { setError(failure(err)) } finally { setBusy(false) }
+  }
+  if (!t || t.status !== 'Active' || t.expires <= now || t.creatorId === account?.id) return <Screen title="Claim treasure"><p>Treasure is unavailable for claiming.</p><ActionLink to="/explore">Return to explore</ActionLink></Screen>
+  return <Screen title="Claim treasure" back={`/treasures/${t.id}`} action={<Button type="submit" form="live-claim" className="full" disabled={busy}>{busy ? 'Verifying…' : 'Verify & claim'}</Button>}>
+    <ArtworkRow treasure={t} /><form id="live-claim" className="form-stack" onSubmit={submit}>
+      <Field label="Discovery code" type="password" autoComplete="off" value={code} onChange={e => setCode(e.target.value)} required />
+      <PhotoPicker value={proof} onChange={setProof} label="Proof photograph (optional)" />
+      {busy && <p role="status">Uploading or verifying · {progress}%</p>}<ErrorMessage>{error}</ErrorMessage>
+    </form>
+  </Screen>
+}
+
+export function LiveSuccess() {
+  const { state } = useLocation()
+  return <Screen title="Discovery recorded" action={<ActionLink to="/archive?mine=1">View in Archive</ActionLink>}>
+    {state?.status === 'confirmed' ? <><h1>Discovered and archived.</h1><p role="status">Your claim was confirmed.</p></>
+      : state?.status === 'pending' ? <><h1>Awaiting confirmation</h1><p role="status">The creator must review your claim.</p></>
+        : <p>No recent discovery.</p>}
+    <ActionLink to="/explore">Return to explore</ActionLink>
+  </Screen>
+}
+
+export function LivePublication() {
+  const live = useLive(), { treasures } = useDemo(), [copied, setCopied] = useState(false), [error, setError] = useState('')
+  const t = treasures.find(x => x.id === live.publication?.id)
+  return <Screen title="Publish confirmation" action={<ActionLink to="/my-treasures">View my treasures</ActionLink>}>
+    {live.publication ? <><h1>Treasure published.</h1><div className="outlined"><small>Discovery code · Creator copy</small>
+      <p className="code-note">{live.publication.code}</p><Button variant="secondary" onClick={async () => {
+        try { await navigator.clipboard.writeText(live.publication!.code); setCopied(true) } catch { setError('Copy unavailable. Select the code manually.') }
+      }}>{copied ? 'Copied' : 'Copy code'}</Button><ErrorMessage>{error}</ErrorMessage></div>
+      {t && <ArtworkRow treasure={t} />}</> : <p>The code is no longer available in this session.</p>}
+    <ActionLink to="/explore">Return to explore</ActionLink>
+  </Screen>
+}
+
+export function LiveMyTreasures() {
+  const live = useLive(), { treasures, account } = useDemo()
+  const [filter, setFilter] = useState<Status | 'Removed'>('Active'), [error, setError] = useState('')
+  const own = treasures.filter(t => t.creatorId === account?.id)
+  const items = own.filter(t => filter === 'Removed' ? t.hidden : !t.hidden && t.status === filter)
+  const change = useMutation({ mutationFn: ({ id, state }: { id: string; state: 'missing' | 'expired' }) => live.backend.treasures.changeState(id, state),
+    onSuccess: () => live.refresh(), onError: () => setError('Update failed. Please retry.'), gcTime: 0 })
+  return <Screen title="My treasures" back="/profile" action={<ActionLink to="/hide">Hide a treasure</ActionLink>}>
+    <div className="chips">{[...statuses, 'Removed' as const].map(s => <Button key={s} variant={filter === s ? 'primary' : 'secondary'} onClick={() => setFilter(s)}>{s}</Button>)}</div>
+    <ErrorMessage>{error}</ErrorMessage>
+    {items.map(t => <article className="outlined management-card" key={t.id}><ArtworkRow treasure={t} />
+      <p className="muted">{t.hidden ? 'Removed by moderation' : t.status} · {t.place.mode === 'outdoor' ? `${t.place.radius} m search zone` : `${t.place.building} · Floor ${t.place.floor}`}</p>
+      <div className="chips"><Link className="button button-secondary" to={`/treasures/${t.id}`}>View listing</Link>
+        {t.status === 'Active' && !t.hidden && <>
+          <Link className="button button-secondary" to={`/hide?edit=${t.id}`}>Edit</Link>
+          {(['missing', 'expired'] as const).map(state => <Overlay key={state} title={`Mark as ${state}`} trigger={<Button variant="secondary">Mark {state}</Button>}>
+            <p>Remove this treasure from active discovery?</p><Button variant="danger" disabled={change.isPending} onClick={() => { setError(''); change.mutate({ id: t.id, state }) }}>Confirm</Button>
+          </Overlay>)}
+        </>}
+      </div>{t.status === 'Active' && !t.hidden && <PendingClaims id={t.id} />}</article>)}
+    {!items.length && <p role="status">No {filter.toLowerCase()} treasures.</p>}
+    {live.hasMore && <Button variant="secondary" disabled={live.loadingMore} onClick={live.loadMore}>Load more</Button>}
+  </Screen>
+}
+
+export function LiveArchive() {
+  const live = useLive(), { treasures } = useDemo(), [params] = useSearchParams()
+  const pending = params.get('mine') === '1' ? treasures.filter(t =>
+    ['pending', 'rejected'].includes(live.claimStatuses[t.id] ?? '')) : []
+  return <Archive hasPending={pending.length > 0} extra={pending.map(t => <article className="archive-entry" key={t.id}>
+    <ArtworkRow treasure={t} /><p>{live.claimStatuses[t.id] === 'pending' ? 'Awaiting creator confirmation' : 'Claim rejected'}</p>
+  </article>)} more={live.hasMore && <Button variant="secondary" disabled={live.loadingMore} onClick={live.loadMore}>Load more</Button>} />
+}
+
+function PendingClaims({ id }: { id: string }) {
+  const live = useLive(), [open, setOpen] = useState(false), [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  const claims = useQuery({ queryKey: ['live', live.session?.user.id, 'pending', id], queryFn: () => live.backend.discovery.pending(id), enabled: open })
+  async function confirm(claim: string, accept: boolean) {
+    if (busy) return
+    setBusy(true)
+    try { await live.backend.discovery.confirm(claim, accept); await live.refresh() } catch { setError('Review failed.') } finally { setBusy(false) }
+  }
+  return <><Button variant="ghost" onClick={() => setOpen(!open)} aria-expanded={open}>Review pending claims</Button>
+    {open && <>{claims.isPending && <p role="status">Loading claims…</p>}{claims.error && <ErrorMessage>Unable to load claims.</ErrorMessage>}
+      {claims.data?.map(c => <div className="outlined" key={c.id}><p>Claim · {new Date(c.created_at).toLocaleDateString()}</p>
+        {c.proof_id && <ProofImage id={c.proof_id} />}
+        <div className="chips"><Button disabled={busy} onClick={() => void confirm(c.id, true)}>Confirm</Button>
+          <Button variant="secondary" disabled={busy} onClick={() => void confirm(c.id, false)}>Reject</Button></div></div>)}
+      {claims.data?.length === 0 && <p>No pending claims.</p>}<ErrorMessage>{error}</ErrorMessage></>}
+  </>
+}
+function ProofImage({ id }: { id: string }) {
+  const live = useLive()
+  const image = useQuery({ queryKey: ['live', live.session?.user.id, 'proof', id], queryFn: () => live.backend.images.access(id), gcTime: 0, staleTime: 30_000 })
+  const [source, setSource] = useState(''), [failed, setFailed] = useState(false)
+  const url = image.data?.url
+  useEffect(() => {
+    if (!url) return
+    const controller = new AbortController()
+    let objectUrl: string | undefined
+    fetch(url, { cache: 'no-store', credentials: 'omit', signal: controller.signal })
+      .then(response => { if (!response.ok) throw new Error(); return response.blob() })
+      .then(blob => { if (!controller.signal.aborted) { objectUrl = URL.createObjectURL(blob); setSource(objectUrl) } })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true) })
+    return () => { controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl) }
+  }, [url])
+  return source ? <img className="screen-hero" src={source} alt="Private discovery proof" /> :
+    <p>{image.error || failed ? 'Proof unavailable.' : 'Loading proof…'}</p>
+}

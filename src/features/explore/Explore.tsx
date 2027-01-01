@@ -10,7 +10,7 @@ import { useGeolocation } from '../../geo/location'
 import { distance } from '../../geo/geometry'
 
 export function Explore({ list = false }: { list?: boolean }) {
-  const { treasures, now } = useDemo()
+  const { treasures, now, mode, campusName } = useDemo()
   const [params, setParams] = useSearchParams()
   const [selectedId, select] = useState<string | null>(null)
   const [closed, setClosed] = useState(false)
@@ -30,7 +30,7 @@ export function Explore({ list = false }: { list?: boolean }) {
   const suffix = params.toString() ? '?' + params.toString() : ''
   return <main className="explore">
     <div className="explore-toolbar">
-      <div className="campus-label"><strong>KL University</strong><small>Vaddeswaram · Provisional</small></div>
+      <div className="campus-label"><strong>{campusName}</strong><small>{mode === 'demo' ? 'Vaddeswaram · Provisional' : 'Verified campus'}</small></div>
       <Overlay title="Filter treasures" sheet trigger={<Button variant="secondary"><SlidersHorizontal size={16} /> Filter</Button>}>
         <div className="chips">{['All', ...categories].map(c => <Button key={c} variant={category === c ? 'primary' : 'secondary'} onClick={() => change('category', c)}>{c}</Button>)}</div>
         <label className="field">Search<input value={query} onChange={e => change('q', e.target.value)} placeholder="Title or category" /></label>

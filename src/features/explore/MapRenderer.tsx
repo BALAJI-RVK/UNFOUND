@@ -10,12 +10,13 @@ import { mapBounds, simulatedPosition } from '../../geo/campus'
 import { circle, zoneDistance, type LngLat } from '../../geo/geometry'
 import { useGeolocation } from '../../geo/location'
 import type { Treasure } from '../../demo/store'
+import { useDemo } from '../../demo/context'
 
 maplibregl.setWorkerUrl(workerUrl)
 
 export type MapProps = {
   treasures: Treasure[]; selected: Treasure | null; onSelect: (t: Treasure) => void
-  onPlace?: (center: LngLat) => void; placement?: { center: LngLat; radius: number }
+  onPlace?: (center: LngLat) => void; placement?: { center: LngLat; radius: number; privatePoint?: LngLat }
 }
 const empty = (): FeatureCollection<Polygon> => ({ type: 'FeatureCollection', features: [] })
 const style: StyleSpecification = {
@@ -46,6 +47,7 @@ function feature(center: LngLat, radius: number, selected = false, id = '') {
   return { type: 'Feature' as const, properties: { selected, id }, geometry: circle(center, radius) }
 }
 export function GeographicMap({ treasures, selected, onSelect, onPlace, placement }: MapProps) {
+  const { mode: appMode } = useDemo()
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<LibreMap | null>(null)
   const placeCallback = useRef(onPlace)
@@ -127,18 +129,26 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
     const marker = new maplibregl.Marker({ element }).setLngLat(fix.position).addTo(map.current)
     return () => { marker.remove() }
   }, [ready, fix, mode])
+  useEffect(() => {
+    if (!ready || !map.current || !placement?.privatePoint) return
+    const element = document.createElement('span')
+    element.className = 'geo-position private-position'
+    element.setAttribute('aria-label', 'Private hiding point')
+    const marker = new maplibregl.Marker({ element }).setLngLat(placement.privatePoint).addTo(map.current)
+    return () => { marker.remove() }
+  }, [ready, placement?.privatePoint])
   const radius = placement?.radius ?? selected?.place.radius ?? 30
   const warning = fix && fix.accuracy > radius
   const proximity = fix && selected?.place.mode === 'outdoor' ? zoneDistance(fix.position, selected.place.center, radius, fix.accuracy) : null
   return <div className="map-canvas geographic-map">
     <div className="libre-canvas" ref={container} aria-label="Geographical map" />
     {failed && <div className="geo-failure" role="alert">Map rendering is unavailable on this device. Use the list or try a WebGL-enabled browser.</div>}
-    <div className="geo-map-label"><span>Provisional campus map</span><small>{mode === 'simulated' ? 'Simulated location' : mode === 'device' ? 'Device location' : 'Location off'}{fix ? ` · ±${Math.round(fix.accuracy)} m` : ''}</small></div>
+    <div className="geo-map-label"><span>{appMode === 'demo' ? 'Provisional campus map' : 'Local map coverage'}</span><small>{mode === 'simulated' ? 'Simulated location' : mode === 'device' ? 'Device location' : 'Location off'}{fix ? ` · ±${Math.round(fix.accuracy)} m` : ''}</small></div>
     <Button variant="secondary" className="geo-locate" aria-label="Location options" aria-expanded={controls} onClick={() => setControls(!controls)}><LocateFixed size={19} /></Button>
     {controls && <div className="geo-controls">
       <strong>Location options</strong>
       <Button variant="secondary" onClick={location.startDevice}>Use device location</Button>
-      <Button variant="secondary" onClick={location.simulate}>Simulated location</Button>
+      {appMode === 'demo' && <Button variant="secondary" onClick={location.simulate}>Simulated location</Button>}
       <Button variant="ghost" onClick={location.stop}>Stop location</Button>
       <Button variant="ghost" onClick={() => { if (fix) map.current?.easeTo({ center: fix.position, duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 400 }); setControls(false) }}>Center on location</Button>
       <Button variant="ghost" onClick={() => setControls(false)}>Close</Button>

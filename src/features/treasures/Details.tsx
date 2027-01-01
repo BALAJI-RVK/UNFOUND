@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { Flag } from 'lucide-react'
 import { ActionLink, ErrorMessage, Screen } from '../../components/Screen'
@@ -28,18 +28,19 @@ function ReportForm({ id }: { id: string }) {
     <ErrorMessage>{error}</ErrorMessage><Button type="submit">Submit report</Button>
   </form>
 }
-export function Details() {
-  const { id } = useParams(), { treasures, account, now } = useDemo()
+export function Details({ reportContent }: { reportContent?: ReactNode }) {
+  const { id } = useParams(), { treasures, account, now, mode: appMode } = useDemo()
   const { fix, mode } = useGeolocation()
   const t = treasures.find(item => item.id === id)
   if (!t || t.hidden && t.creatorId !== account?.id && account?.role !== 'admin') return <Screen title="Treasure details"><p>Treasure not found.</p><ActionLink to="/explore">Return to explore</ActionLink></Screen>
   const active = !t.hidden && t.status === 'Active' && t.expires > now
   const proximity = fix && t.place.mode === 'outdoor' ? zoneDistance(fix.position, t.place.center, t.place.radius, fix.accuracy) : null
-  return <Screen title="Treasure details" trailing={<Overlay title="Report treasure" trigger={<Button variant="ghost" aria-label="Report"><Flag size={18} /></Button>}><ReportForm id={t.id} /></Overlay>} action={active && t.creatorId !== account?.id
+  return <Screen title="Treasure details" trailing={<Overlay title="Report treasure" trigger={<Button variant="ghost" aria-label="Report"><Flag size={18} /></Button>}>{reportContent ?? <ReportForm id={t.id} />}</Overlay>} action={active && t.creatorId !== account?.id
     ? <ActionLink to={`/claim/${t.id}`}>I found it</ActionLink> : <ActionLink to="/explore/list">Return to explore</ActionLink>}>
     <img className="screen-hero" src={t.image} alt={t.title} />
     <div className="card-meta"><span className="accent">{t.category}</span><small>Difficulty: {t.difficulty}</small></div>
-    <h1>{t.title}</h1><p className="muted">{t.anonymous ? 'Placed anonymously' : `Placed by ${t.creatorName}`} · {active ? 'Active' : t.status}</p>
+    <h1>{t.title}</h1><p className="muted">{t.anonymous ? 'Placed anonymously' : `Placed by ${t.creatorName}`} · {active ? 'Active' : t.status === 'Active' && t.expires <= now ? 'Expired' : t.status}</p>
+    {appMode === 'live' && <p className="muted">Expires {new Date(t.expires).toLocaleDateString()}</p>}
     <div className="facts"><div>Distance to zone<strong>{proximity ? `~${Math.round(proximity.areaDistance)} m` : 'Unavailable'}</strong></div><div>Search radius<strong>{t.place.mode === 'outdoor' ? `${t.place.radius} m zone` : 'Indoor'}</strong></div>
       <div>Environment<strong>{t.place.mode === 'outdoor' ? 'Outdoor' : t.place.building}</strong></div></div>
     {proximity && <p className="muted">{mode === 'simulated' ? 'Simulated' : 'Device'} location · ~{Math.round(proximity.centerDistance)} m to zone center</p>}

@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import { MotionConfig } from 'motion/react'
@@ -13,7 +13,19 @@ import { App } from './app/App'
 import { DemoProvider } from './demo/context'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { LocationProvider } from './geo/location'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { liveMode } from './app/mode'
 
+const LiveProvider = lazy(() => import('./services/live/LiveProvider').then(m => ({ default: m.LiveProvider })))
+const queryClient = new QueryClient({ defaultOptions: {
+  queries: { staleTime: 30_000, gcTime: 60_000, retry: 1, refetchOnWindowFocus: false },
+  mutations: { retry: false, gcTime: 0 },
+} })
+const DataProvider = liveMode ? LiveProvider : DemoProvider
 createRoot(document.getElementById('root')!).render(
-  <StrictMode><ErrorBoundary><MotionConfig reducedMotion="user"><DemoProvider><BrowserRouter><LocationProvider><App /></LocationProvider></BrowserRouter></DemoProvider></MotionConfig></ErrorBoundary></StrictMode>,
+  <StrictMode><ErrorBoundary><MotionConfig reducedMotion="user"><QueryClientProvider client={queryClient}>
+    <BrowserRouter><Suspense fallback={<main className="content-page" role="status">Loading UNFOUND…</main>}>
+      <DataProvider><LocationProvider demo={!liveMode}><App live={liveMode} /></LocationProvider></DataProvider>
+    </Suspense></BrowserRouter>
+  </QueryClientProvider></MotionConfig></ErrorBoundary></StrictMode>,
 )

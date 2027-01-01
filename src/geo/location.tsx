@@ -10,15 +10,15 @@ type LocationState = {
 }
 const Context = createContext<LocationState | null>(null)
 const demoFix = (): LocationFix => ({ position: [...simulatedPosition], accuracy: 18 })
-export function LocationProvider({ children }: { children: ReactNode }) {
+export function LocationProvider({ children, demo = true }: { children: ReactNode; demo?: boolean }) {
   const { pathname } = useLocation()
   const [sessionPath, setSessionPath] = useState(pathname)
-  const [mode, setMode] = useState<LocationState['mode']>('simulated')
-  const [fix, setFix] = useState<LocationFix | null>(demoFix)
+  const [mode, setMode] = useState<LocationState['mode']>(demo ? 'simulated' : 'off')
+  const [fix, setFix] = useState<LocationFix | null>(() => demo ? demoFix() : null)
   const [message, setMessage] = useState('')
   // Reset visible state on navigation while preserving the application subtree.
   if (sessionPath !== pathname) {
-    setSessionPath(pathname); setMode('simulated'); setFix(demoFix()); setMessage('')
+    setSessionPath(pathname); setMode(demo ? 'simulated' : 'off'); setFix(demo ? demoFix() : null); setMessage('')
   }
   const watch = useRef<number | null>(null)
   const generation = useRef(0)

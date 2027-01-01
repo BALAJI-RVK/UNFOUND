@@ -1,0 +1,43 @@
+import { z } from 'zod'
+import { categories, difficulties, type Treasure } from '../../demo/store.ts'
+
+const cardSchema = z.object({
+  id: z.string().uuid(), title: z.string(), description: z.string(),
+  category: z.enum(categories), difficulty: z.enum(difficulties),
+  state: z.enum(['active', 'claimed', 'missing', 'expired']),
+  expires_at: z.string(), placement_type: z.enum(['outdoor', 'indoor']),
+  zone_lon: z.number().nullable(), zone_lat: z.number().nullable(), radius: z.number().nullable(),
+  building_id: z.string().nullable(), floor_id: z.string().nullable(), photo_id: z.string().nullable(),
+  creator_name: z.string().nullable(), is_owner: z.boolean(), clues: z.array(z.string()).nullable(),
+  claimed_by_me: z.boolean().optional(), hidden: z.boolean().optional(),
+  my_claim_status: z.enum(['pending', 'confirmed', 'rejected']).nullable().optional(),
+})
+export type Card = z.infer<typeof cardSchema>
+export const accessSchema = z.object({
+  member: z.boolean(), admin: z.boolean(), can_publish: z.boolean(), status: z.string().nullable(),
+})
+export const statsSchema = z.object({ created: z.number().int().nonnegative(), discovered: z.number().int().nonnegative() })
+export const draftSchema = z.object({
+  title: z.string().trim().min(3).max(80),
+  story: z.string().trim().min(10).max(1000),
+  clues: z.array(z.string().trim().min(1).max(200)).min(1).max(5),
+  category: z.enum(categories), difficulty: z.enum(difficulties),
+  expires: z.number().refine(n => n > Date.now() && n <= Date.now() + 90 * 86400000, 'Choose a future expiry within 90 days.'),
+})
+export const parseCards = (rows: unknown[]) => rows.map(row => cardSchema.parse(row))
+export type LocationNames = { buildings: { id: string; name: string }[]; floors: { id: string; building_id: string; label: string }[] }
+export function cardToTreasure(card: Card, user: string, names: LocationNames, image?: string): Treasure {
+  return {
+    id: card.id, title: card.title, story: card.description, category: card.category, difficulty: card.difficulty,
+    clues: card.clues ?? [], creatorId: card.is_owner ? user : '',
+    creatorName: card.creator_name ?? 'Anonymous', anonymous: !card.creator_name,
+    image: image || '/artworks/placeholder.svg', code: '', hidden: card.hidden,
+    status: ({ active: 'Active', claimed: 'Claimed', missing: 'Missing', expired: 'Expired' } as const)[card.state],
+    expires: Date.parse(card.expires_at),
+    place: {
+      mode: card.placement_type, center: [card.zone_lon ?? 0, card.zone_lat ?? 0],
+      radius: card.radius ?? 0, building: names.buildings.find(b => b.id === card.building_id)?.name ?? '',
+      floor: names.floors.find(f => f.id === card.floor_id)?.label ?? '', room: '',
+    },
+  }
+}

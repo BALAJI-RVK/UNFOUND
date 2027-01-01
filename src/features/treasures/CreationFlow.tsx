@@ -10,17 +10,17 @@ import { GeographicMap } from '../explore/GeographicMap'
 import { campus } from '../../geo/campus'
 import { destination, zoneWithin } from '../../geo/geometry'
 
-export function PhotoPicker({ value, onChange, label = 'Artwork photograph' }:
-  { value: string; onChange: (s: string) => void; label?: string }) {
+export function PhotoPicker({ value, onChange, label = 'Artwork photograph', maxBytes = 150_000 }:
+  { value: string; onChange: (s: string) => void; label?: string; maxBytes?: number }) {
   const [error, setError] = useState(''), [busy, setBusy] = useState(false)
   return <div className="field"><span>{label}</span>
     <label className="photo-picker">
       {value ? <img src={value} alt="Selected photograph preview" /> : <Camera size={24} />}
-      <span>{busy ? 'Compressing image…' : value ? 'Replace photo' : 'Choose photo'}<small>JPEG, PNG or WebP · up to 150 KB after compression</small></span>
+      <span>{busy ? 'Compressing image…' : value ? 'Replace photo' : 'Choose photo'}<small>JPEG, PNG or WebP · up to {Math.round(maxBytes / 1000)} KB after compression</small></span>
       <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={async e => {
         const file = e.target.files?.[0]; e.target.value = ''; if (!file) return
         setBusy(true); setError('')
-        try { onChange(await compressImage(file)) } catch (err) { setError(err instanceof Error ? err.message : 'Image could not be processed.') }
+        try { onChange(await compressImage(file, maxBytes)) } catch (err) { setError(err instanceof Error ? err.message : 'Image could not be processed.') }
         finally { setBusy(false) }
       }} />
     </label><ErrorMessage>{error}</ErrorMessage>
