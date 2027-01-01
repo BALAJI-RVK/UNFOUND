@@ -1,57 +1,66 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { SlidersHorizontal, X, Search, ArrowUpDown } from 'lucide-react'
-import { motion } from 'motion/react'
+import * as Dialog from '@radix-ui/react-dialog'
 import { Button, Overlay } from '../../components/ui'
+import { useDemo } from '../../demo/context'
+import { categories } from '../../demo/store'
 import { IllustrativeMap } from './IllustrativeMap'
-import { treasures, type Treasure } from './data'
 
-const categories = ['All', 'Ceramic', 'Print', 'Sculpture', 'Metalwork']
 export function Explore({ list = false }: { list?: boolean }) {
-  const [selected, select] = useState<Treasure | null>(treasures[0])
-  const [params] = useSearchParams()
-  const [category, setCategory] = useState(params.get('category') || 'All')
-  const [query, setQuery] = useState('')
-  const [nearest, setNearest] = useState(false)
-  const visible = treasures.filter(t => (category === 'All' || t.category === category) &&
-    t.title.toLowerCase().includes(query.toLowerCase())).sort((a, b) => nearest ? a.distance - b.distance : 0)
-  const filter = <Overlay title="Filter treasures" sheet trigger={<Button variant="secondary"><SlidersHorizontal size={16} /> Filter</Button>}>
-    <div className="chips">{categories.map(c => <Button key={c} variant={category === c ? 'primary' : 'secondary'} onClick={() => selectCategory(c)}>{c}</Button>)}</div>
-    <p className="muted">Select a category to filter the list.</p>
-    <Link className="button button-primary" to={`/explore/list?category=${encodeURIComponent(category)}`}>View filtered list</Link>
-  </Overlay>
-  function selectCategory(c: string) { setCategory(c); select(null) }
-  return <div className="explore">
+  const { treasures, now } = useDemo()
+  const [params, setParams] = useSearchParams()
+  const [selectedId, select] = useState<string | null>(null)
+  const [closed, setClosed] = useState(false)
+  const [located, setLocated] = useState(false)
+  const category = params.get('category') || 'All', query = params.get('q') || '', sort = params.get('sort') || 'nearest'
+  function change(key: string, value: string) {
+    const next = new URLSearchParams(params); if (value) next.set(key, value); else next.delete(key)
+    setParams(next, { replace: true }); setClosed(false)
+  }
+  const active = treasures.filter(t => !t.hidden && t.status === 'Active' && t.expires > now)
+  const visible = active.filter(t => (category === 'All' || t.category === category) &&
+    (t.title + ' ' + t.category).toLowerCase().includes(query.toLowerCase()))
+    .sort((a, b) => sort === 'title' ? a.title.localeCompare(b.title) : a.distance - b.distance)
+  const outdoor = visible.filter(t => t.place.mode === 'outdoor')
+  const selected = closed ? null : outdoor.find(t => t.id === selectedId) || outdoor[0] || null
+  const suffix = params.toString() ? '?' + params.toString() : ''
+  return <main className="explore">
     <div className="explore-toolbar">
       <div className="campus-label"><strong>North Campus</strong><small>Illustrative map</small></div>
-      {filter}
-      <div className="segmented"><Link className={!list ? 'chosen' : ''} to="/explore">Map</Link><Link className={list ? 'chosen' : ''} to="/explore/list">List</Link></div>
+      <Overlay title="Filter treasures" sheet trigger={<Button variant="secondary"><SlidersHorizontal size={16} /> Filter</Button>}>
+        <div className="chips">{['All', ...categories].map(c => <Button key={c} variant={category === c ? 'primary' : 'secondary'} onClick={() => change('category', c)}>{c}</Button>)}</div>
+        <label className="field">Search<input value={query} onChange={e => change('q', e.target.value)} placeholder="Title or category" /></label>
+        <Dialog.Close asChild><Link className="button button-primary" to={'/explore/list' + suffix}>View results</Link></Dialog.Close>
+      </Overlay>
+      <div className="segmented"><Link className={!list ? 'chosen' : ''} to={'/explore' + suffix}>Map</Link><Link className={list ? 'chosen' : ''} to={'/explore/list' + suffix}>List</Link></div>
     </div>
     {list ? <div className="list-view">
-      <div className="list-tools"><label className="search-field"><Search size={18} /><input placeholder="Search artworks or mediums..." value={query} onChange={e => setQuery(e.target.value)} /></label>
-        <Button variant="secondary" onClick={() => setNearest(!nearest)} aria-pressed={nearest}><ArrowUpDown size={16} /> Nearest</Button></div>
-      <div className="chips">{categories.map(c => <Button key={c} variant={category === c ? 'primary' : 'secondary'} onClick={() => selectCategory(c)}>{c}</Button>)}</div>
+      <div className="list-tools"><label className="search-field"><Search size={18} /><input aria-label="Search treasures" placeholder="Search artworks or mediums..." value={query} onChange={e => change('q', e.target.value)} /></label>
+        <label className="sort-control"><ArrowUpDown size={16} /><select aria-label="Sort treasures" value={sort} onChange={e => change('sort', e.target.value)}><option value="nearest">Nearest</option><option value="title">Title</option></select></label></div>
+      <div className="chips">{['All', ...categories].map(c => <Button key={c} variant={category === c ? 'primary' : 'secondary'} onClick={() => change('category', c)}>{c}</Button>)}</div>
       <div className="list-items">{visible.map(t => <Link className="list-card" key={t.id} to={`/treasures/${t.id}`}>
-        <img src={t.image} alt="" /><div><span className="accent">{t.category}</span><h3>{t.title}</h3><small>{t.radius} m search radius · Outdoor</small></div><small>~{t.distance} m</small>
-      </Link>)}{!visible.length && <p>No matching treasures.</p>}</div>
+        <img src={t.image} alt="" /><div><span className="accent">{t.category}</span><h3>{t.title}</h3><small>{t.place.mode === 'outdoor' ? `${t.place.radius} m search radius · Outdoor` : `${t.place.building} · Floor ${t.place.floor}`}</small></div><small>~{t.distance} m</small>
+      </Link>)}{!visible.length && <p role="status">No matching treasures. Change your filters to try again.</p>}</div>
     </div> : <div className="map-layout">
-      <IllustrativeMap selected={selected} onSelect={select} />
-      {selected && <motion.aside className="discovery-panel" initial={false} animate={{ opacity: 1 }} transition={{ duration: 0.12 }}>
-        <div className="panel-head"><strong>Selected search zone</strong><small>4 active nearby</small>
-          <button className="close-panel" aria-label="Close selected zone" onClick={() => select(null)}><X size={20} /></button></div>
-        <div className="selected-card">
-          <img className="hero-art" src={selected.image} alt={selected.title} />
-          <div className="card-meta"><span className="accent">{selected.category}</span><small>~{selected.distance} m away · {selected.radius} m radius</small></div>
+      <IllustrativeMap treasures={outdoor} selected={selected} onSelect={t => { select(t.id); setClosed(false) }} onLocate={() => { select(outdoor[0]?.id || null); setClosed(false); setLocated(true) }} />
+      {selected && <aside className="discovery-panel">
+        <div className="panel-head"><strong>Selected search zone</strong><small>{outdoor.length} zones nearby</small>
+          <button className="close-panel" aria-label="Close selected zone" onClick={() => setClosed(true)}><X size={20} /></button></div>
+        <div className="selected-card"><Link to={`/treasures/${selected.id}`} aria-label={`View ${selected.title}`}><img className="hero-art" src={selected.image} alt={selected.title} /></Link>
+          <div className="card-meta"><span className="accent">{selected.category}</span><small>~{selected.distance} m away · {selected.place.radius} m radius</small></div>
           <h2><Link to={`/treasures/${selected.id}`}>{selected.title}</Link></h2><p>{selected.story}</p>
           <Link className="button button-primary detail-link" to={`/treasures/${selected.id}`}>Open treasure details</Link>
         </div>
         <div className="other-zones"><small>Other zones in view</small>
-          {treasures.filter(t => t.id !== selected.id).map(t => <button className="zone-card" key={t.id} onClick={() => select(t)}>
-            <img src={t.image} alt="" /><span><strong>{t.title}</strong><small>{t.category} · ~{t.distance} m · {t.radius} m radius</small></span>
+          {outdoor.filter(t => t.id !== selected.id).map(t => <button className="zone-card" key={t.id} onClick={() => select(t.id)}>
+            <img src={t.image} alt="" /><span><strong>{t.title}</strong><small>{t.category} · ~{t.distance} m · {t.place.radius} m radius</small></span>
           </button>)}
         </div>
-      </motion.aside>}
-      {!selected && <Button className="reopen" variant="secondary" onClick={() => select(treasures[0])}>Show selected zone</Button>}
+      </aside>}
+      {!selected && <div className="reopen">{outdoor.length ? <Button variant="secondary" onClick={() => setClosed(false)}>Show selected zone</Button> : <span className="outlined">No outdoor zones. <Link to={'/explore/list' + suffix}>View list</Link></span>}</div>}
+      {located && <span className="map-notice" role="status">Demo location centered</span>}
+      {visible.some(t => t.place.mode === 'indoor') && <Link className="indoor-link" to={'/explore/list' + suffix}>View indoor treasures in list</Link>}
     </div>}
-  </div>
+  </main>
 }

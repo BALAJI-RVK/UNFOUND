@@ -10,7 +10,9 @@ import '@fontsource/space-grotesk/600.css'
 import '@fontsource/space-grotesk/700.css'
 import './styles/global.css'
 import { App } from './app/App'
+import { DemoProvider } from './demo/context'
+import { ErrorBoundary } from './components/ErrorBoundary'
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode><MotionConfig reducedMotion="user"><BrowserRouter><App /></BrowserRouter></MotionConfig></StrictMode>,
+  <StrictMode><ErrorBoundary><MotionConfig reducedMotion="user"><DemoProvider><BrowserRouter><App /></BrowserRouter></DemoProvider></MotionConfig></ErrorBoundary></StrictMode>,
 )

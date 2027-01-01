@@ -1,10 +1,15 @@
 import { LocateFixed } from 'lucide-react'
 import { Button } from '../../components/ui'
-import { treasures, type Treasure } from './data'
+import type { Treasure } from '../../demo/store'
 
-const positions = [[59, 38], [25, 68], [26, 25], [80, 65]]
-export function IllustrativeMap({ selected, onSelect }: { selected: Treasure | null; onSelect: (t: Treasure) => void }) {
-  return <div className="map-canvas" aria-label="Illustrative campus map">
+export type MapProps = { treasures: Treasure[]; selected: Treasure | null; onSelect: (t: Treasure) => void;
+  onLocate?: () => void; onPlace?: (x: number, y: number) => void; placement?: { x: number; y: number; radius: number } }
+// Map implementations share this interface. Coordinates are percentages of the demo canvas.
+export function IllustrativeMap({ treasures, selected, onSelect, onLocate, onPlace, placement }: MapProps) {
+  return <div className="map-canvas" aria-label="Illustrative campus map" onClick={onPlace ? e => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    onPlace(Math.max(0, Math.min(100, (e.clientX - rect.left) / rect.width * 100)), Math.max(0, Math.min(100, (e.clientY - rect.top) / rect.height * 100)))
+  } : undefined}>
     <svg className="map-art" viewBox="0 0 1000 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <rect width="1000" height="900" fill="#efefe9" />
       <g transform="rotate(-7 500 450)">
@@ -34,12 +39,13 @@ export function IllustrativeMap({ selected, onSelect }: { selected: Treasure | n
         </g>
       </g>
     </svg>
-    {treasures.map((t, i) => <button key={t.id} className={`map-marker ${selected?.id === t.id ? 'selected' : ''}`}
-      style={{ left: positions[i][0] + '%', top: positions[i][1] + '%' }} onClick={() => onSelect(t)} aria-label={`Select ${t.title} search zone`}>
-      <span className="map-zone" /><img src={t.image} alt="" />
+    {treasures.filter(t => t.place.mode === 'outdoor').map(t => <button key={t.id} className={`map-marker ${selected?.id === t.id ? 'selected' : ''}`}
+      style={{ left: t.place.x + '%', top: t.place.y + '%' }} onClick={() => onSelect(t)} aria-label={`Select ${t.title} search zone`}>
+      <span className="map-zone" style={{ width: t.place.radius * 2, height: t.place.radius * 2 }} /><img src={t.image} alt="" />
     </button>)}
-    <span className="gps-dot" aria-label="Illustrative location" />
+    {placement && <span className="placement-zone" style={{ left: placement.x + '%', top: placement.y + '%', width: placement.radius * 2, height: placement.radius * 2 }} />}
+    <span className="gps-dot" aria-label="Illustrative device position and uncertainty" title="Demo device position and uncertainty" />
     <div className="map-credit"><span>└──┘ &nbsp; 50 m</span><span>Illustrative map</span></div>
-    <Button variant="secondary" className="locate" aria-label="Location preview" disabled><LocateFixed size={19} /></Button>
+    {onLocate && <Button variant="secondary" className="locate" aria-label="Center demo location" onClick={e => { e.stopPropagation(); onLocate() }}><LocateFixed size={19} /></Button>}
   </div>
 }

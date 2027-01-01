@@ -1,5 +1,6 @@
 import { Archive, Compass, Plus, UserRound } from 'lucide-react'
-import { NavLink, Link, Outlet, useLocation } from 'react-router'
+import { NavLink, Link, Navigate, Outlet, useLocation } from 'react-router'
+import { useDemo } from '../demo/context'
 
 const links = [
   { to: '/explore', label: 'Explore', icon: Compass },
@@ -9,6 +10,8 @@ const links = [
 ]
 export function Shell() {
   const { pathname } = useLocation()
+  const { account, treasures, now } = useDemo()
+  if (!account && pathname !== '/auth') return <Navigate to="/auth" replace />
   const chrome = ['/explore', '/explore/list', '/archive', '/profile'].includes(pathname)
   return <div className="app-shell">
     {chrome && <header className="topbar">
@@ -20,7 +23,7 @@ export function Shell() {
       </nav>
       <span className="header-campus">North Campus <span>· Illustrative</span></span>
       <Link className="desktop-hide button button-primary" to="/hide"><Plus size={18} /> Hide</Link>
-      <span className="mobile-count">{pathname.startsWith('/explore') ? '4 active zones' : pathname === '/profile' ? 'North Campus' : 'Documented finds'}</span>
+      <span className="mobile-count">{pathname.startsWith('/explore') ? `${treasures.filter(t => t.status === 'Active' && !t.hidden && t.place.mode === 'outdoor' && t.expires > now).length} active zones` : pathname === '/profile' ? 'North Campus' : `${treasures.filter(t => t.status === 'Claimed' && !t.hidden).length} documented`}</span>
     </header>}
     <div className="shell-content"><Outlet /></div>
     {chrome && <nav className="mobile-nav" aria-label="Main navigation">

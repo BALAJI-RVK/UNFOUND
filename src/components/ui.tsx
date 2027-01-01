@@ -4,7 +4,10 @@ import { X } from 'lucide-react'
 
 export function Button({ className = '', variant = 'primary', ...props }:
   ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'ghost' | 'danger' }) {
-  return <button className={`button button-${variant} ${className}`} {...props} />
+  return <button type="button" className={`button button-${variant} ${className}`} {...props} />
+}
+export function OverlayClose({ children }: { children: ReactNode }) {
+  return <Dialog.Close asChild><Button variant="secondary">{children}</Button></Dialog.Close>
 }
 
 export function Field({ label, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
