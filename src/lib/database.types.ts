@@ -420,6 +420,22 @@ export type Database = {
           university_name: string
         }[]
       }
+      campus_access: { Args: { p_campus: string }; Returns: Json }
+      campus_collection: { Args: { p_campus: string }; Returns: Json[] }
+      campus_collection_page: {
+        Args: {
+          p_campus: string
+          p_limit: number
+          p_offset: number
+          p_scope: string
+        }
+        Returns: Json[]
+      }
+      campus_stats: { Args: { p_campus: string }; Returns: Json }
+      campus_treasure_detail: {
+        Args: { p_campus: string; p_id: string }
+        Returns: Json
+      }
       change_treasure_state: {
         Args: { p_state: string; p_treasure: string }
         Returns: undefined
@@ -467,6 +483,10 @@ export type Database = {
         Args: { p_campus: string; p_data: Json }
         Returns: Json
       }
+      publish_treasure_once: {
+        Args: { p_campus: string; p_data: Json; p_request: string }
+        Returns: Json
+      }
       report_treasure: {
         Args: { p_details?: string; p_reason: string; p_treasure: string }
         Returns: string
@@ -474,6 +494,7 @@ export type Database = {
       request_membership: { Args: { p_campus: string }; Returns: undefined }
       reserve_image_upload: { Args: { p_bucket: string }; Returns: Json }
       set_profile_avatar: { Args: { p_id: string }; Returns: undefined }
+      treasure_detail: { Args: { p_id: string }; Returns: Json }
     }
     Enums: {
       [_ in never]: never

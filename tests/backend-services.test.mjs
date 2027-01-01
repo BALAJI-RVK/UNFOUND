@@ -26,6 +26,18 @@ test('claims preserve server denial and reject malformed responses', async () =>
   await assert.rejects(() => services.discovery.claim('id', 'code'), /Unexpected claim response/)
 })
 
+test('retry-safe publication sends the same request identifier to the server', async () => {
+  const calls = []
+  const services = createBackendServices({ rpc: async (name, args) => {
+    calls.push({ name, args })
+    return { data: { id: 'treasure', discovery_code: 'fictional-code' }, error: null }
+  } })
+  await services.treasures.publishOnce('campus', 'request', { title: 'Letter' })
+  await services.treasures.publishOnce('campus', 'request', { title: 'Letter' })
+  assert.equal(calls[0].name, 'publish_treasure_once')
+  assert.equal(calls[0].args.p_request, calls[1].args.p_request)
+})
+
 test('auth callbacks reject foreign origins and recovery uses a fixed path', async () => {
   let redirect
   const services = createBackendServices({

@@ -106,6 +106,9 @@ export function createBackendServices(client: Client) {
       }>(await checked(client.rpc('membership_review_queue', { p_campus: campus }))),
       review: (campus: string, user: string, status: 'verified' | 'suspended' | 'pending', expires?: string) =>
         checked(client.rpc('admin_set_membership', { p_campus: campus, p_user: user, p_status: status, p_expires: expires })),
+      access: (campus: string) => checked(client.rpc('campus_access', { p_campus: campus })),
+      buildings: (campus: string) => checked(client.from('buildings').select('id,name').eq('campus_id', campus).eq('approved', true)),
+      floors: () => checked(client.from('building_floors').select('id,building_id,label').eq('approved', true)),
     },
     treasures: {
       list: async (campus: string) => records<TreasureListing>(await checked(client.rpc('explore_treasures', { p_campus: campus }))),
@@ -115,12 +118,29 @@ export function createBackendServices(client: Client) {
         // Display the code once to the creator. Never log or persist it.
         return { id: result.id, discoveryCode: result.discovery_code }
       },
+      publishOnce: async (campus: string, request: string, input: TreasureInput) => {
+        const result = object(await checked(client.rpc('publish_treasure_once', {
+          p_campus: campus, p_request: request, p_data: input as unknown as Json,
+        })))
+        if (typeof result.id !== 'string' || typeof result.discovery_code !== 'string') throw new Error('Unexpected publication response')
+        return { id: result.id, discoveryCode: result.discovery_code }
+      },
       edit: (id: string, title: string, description: string, clues: string[]) =>
         checked(client.rpc('edit_treasure', { p_treasure: id, p_title: title, p_description: description, p_clues: clues })),
       changeState: (id: string, state: 'missing' | 'expired') =>
         checked(client.rpc('change_treasure_state', { p_treasure: id, p_state: state })),
       history: async (campus: string) =>
         records<HistoryEntry>(await checked(client.rpc('my_treasure_history', { p_campus: campus }))),
+      collection: async (campus: string) => records<Record<string, unknown>>(
+        await checked(client.rpc('campus_collection', { p_campus: campus }))),
+      detail: (id: string) => checked(client.rpc('treasure_detail', { p_id: id })),
+      page: async (campus: string, scope: 'all' | 'mine' | 'owned', offset: number) =>
+        records<Record<string, unknown>>(await checked(client.rpc('campus_collection_page', {
+          p_campus: campus, p_scope: scope, p_offset: offset, p_limit: 50,
+        }))),
+      campusDetail: (campus: string, id: string) =>
+        checked(client.rpc('campus_treasure_detail', { p_campus: campus, p_id: id })),
+      stats: (campus: string) => checked(client.rpc('campus_stats', { p_campus: campus })),
     },
     discovery: {
       claim: async (id: string, code: string, proof?: string): Promise<ClaimResult> => {
