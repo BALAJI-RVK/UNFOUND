@@ -1,0 +1,47 @@
+# Environment and credentials
+.env
+.env.*
+.npmrc
+*.keystore
+*.jks
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets*.json
+*service-account*.json
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+.next/
+coverage/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Logs and caches
+*.log
+*.tsbuildinfo
+*.tmp
+*.temp
+*.bak
+*.swp
+.vite/
+.cache/
+.pytest_cache/
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local Stitch export and its duplicate reference files
+# Curated artwork and design tokens are tracked separately.
+Designs/stitch-export/
+Designs/stitch-reference/
