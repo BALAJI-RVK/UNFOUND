@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "test": "node --experimental-strip-types --test tests/demo-store.test.mjs && node --test prototypes/gps-test/geo.test.cjs",
+    "test": "node --experimental-strip-types --test tests/demo-store.test.mjs tests/geography.test.mjs && node --test prototypes/gps-test/geo.test.cjs",
+    "test:browser": "playwright test",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -15,6 +16,7 @@
     "@fontsource/space-grotesk": "^6.0.2",
     "@radix-ui/react-dialog": "^1.3.8",
     "lucide-react": "^1.98.0",
+    "maplibre-gl": "^6.23.1",
     "motion": "^15.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -22,7 +24,9 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
+    "@types/geojson": "7946.0.16",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",

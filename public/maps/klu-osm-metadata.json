@@ -1,0 +1,7 @@
+{
+  "source": "https://overpass-api.de/api/interpreter",
+  "query": "[out:json][timeout:90];(way[building](16.437,80.617,16.447,80.632);way[highway](16.437,80.617,16.447,80.632);way[landuse](16.437,80.617,16.447,80.632);way[leisure](16.437,80.617,16.447,80.632);way[natural=water](16.437,80.617,16.447,80.632);way[waterway](16.437,80.617,16.447,80.632);way[amenity=university](16.437,80.617,16.447,80.632););out geom;",
+  "snapshot": "2027-01-01T15:38:39Z",
+  "license": "ODbL-1.0",
+  "attribution": "© OpenStreetMap contributors"
+}
