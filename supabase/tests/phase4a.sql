@@ -1,5 +1,5 @@
--- Local disposable Supabase database only. Run with psql -X -v ON_ERROR_STOP=1
--- after local migrations. All fixtures and effects are rolled back.
+-- Run as a database operator after migrations, with error-stop enabled.
+-- All fictional fixtures and effects are rolled back in this transaction.
 begin;
 create temporary table test_values(key text primary key, value text);
 grant select,insert,update on test_values to authenticated;
@@ -24,6 +24,8 @@ insert into public.memberships(user_id,campus_id,status,verified_at) values
  ('20000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000001','verified',now()),
  ('20000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000001','verified',now()),
  ('20000000-0000-4000-8000-000000000004','40000000-0000-4000-8000-000000000002','verified',now());
+insert into public.memberships(user_id,campus_id,status) values
+ ('20000000-0000-4000-8000-000000000004','40000000-0000-4000-8000-000000000001','pending');
 insert into unfound_private.campus_roles(user_id,campus_id,role)
 values ('20000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000001','admin');
 do $$ begin
@@ -34,8 +36,21 @@ do $$ begin
   end if;
   if has_table_privilege('authenticated','unfound_private.codes','select') or
     has_table_privilege('authenticated','unfound_private.placements','select') or
+    has_table_privilege('authenticated','unfound_private.campus_roles','insert') or
+    has_table_privilege('authenticated','unfound_private.assets','insert') or
     has_table_privilege('authenticated','public.treasures','select') then raise exception 'Private data grant'; end if;
 end $$;
+set local role anon;
+do $$ begin
+  if has_function_privilege(current_user,'public.explore_treasures(uuid)','execute') or
+    has_table_privilege(current_user,'public.treasures','select') then
+    raise exception 'Anonymous access unexpectedly granted'; end if;
+  begin
+    perform public.explore_treasures('40000000-0000-4000-8000-000000000001');
+    raise exception 'Anonymous RPC unexpectedly allowed';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
 do $$ declare result jsonb; begin
@@ -83,10 +98,14 @@ do $$ begin
   exception when raise_exception then
     if sqlerrm <> 'Campus placement policy is not approved' then raise; end if;
   end;
+  begin
+    insert into storage.objects(bucket_id,name) values ('treasure-photos','fictional-security-test.webp');
+    raise exception 'Direct storage upload unexpectedly allowed';
+  exception when insufficient_privilege then null; end;
 end $$;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
 do $$ declare tid uuid := (select value::uuid from test_values where key='id');
-  code text := (select value from test_values where key='code'); listing jsonb; begin
+  code text := (select value from test_values where key='code'); listing jsonb; attempt jsonb; i integer; begin
   select x into listing from public.explore_treasures('40000000-0000-4000-8000-000000000001') x;
   if listing->>'creator_name' is not null or listing ? 'creator_id' or listing ? 'discovery_code'
     or listing ? 'point_lon' then raise exception 'Private projection leak'; end if;
@@ -97,6 +116,8 @@ do $$ declare tid uuid := (select value::uuid from test_values where key='id');
   if (public.claim_treasure(tid,'WRONG')->>'ok')::boolean then raise exception 'Wrong code accepted'; end if;
   if not (public.claim_treasure(tid,code)->>'ok')::boolean then raise exception 'Claim failed'; end if;
   if (public.claim_treasure(tid,code)->>'ok')::boolean then raise exception 'Duplicate claim accepted'; end if;
+  for i in 1..3 loop attempt := public.claim_treasure(tid,'WRONG'); end loop;
+  if attempt->>'error' <> 'Try again later' then raise exception 'Rate limit not enforced'; end if;
   perform public.report_treasure(tid,'safety','Test report');
 end $$;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',true);
