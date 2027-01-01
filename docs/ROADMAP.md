@@ -1,10 +1,10 @@
 # Development roadmap
 
-The architecture and Stitch design are approved. The frontend demo uses local fictional treasure state and a provisional OSM campus extract. Production services and campus boundary approval remain pending.
+The architecture and Stitch design are approved. The frontend supports live development services and an in-memory demo. Campus boundary approval remains pending.
 
 ## Progress
 
-- Phase 4A deployed five migrations to the designated development project. Hosted RLS, authorization, PostGIS and concurrent-claim checks passed. The frontend remains in demo mode. See [verification results](PHASE_4A_VERIFICATION.md).
+- Phase 4A deployed five migrations to the designated development project. Hosted RLS, authorization, PostGIS and concurrent-claim checks passed. See [verification results](PHASE_4A_VERIFICATION.md).
 - Phase 4B deployed closed-registration Auth configuration, image processing and quota migrations. Typed service adapters and hosted security tests are ready for a separately approved frontend integration. See [Phase 4B](PHASE_4B.md).
 
 - Frontend foundation and interactive demo routes are complete.
@@ -12,7 +12,8 @@ The architecture and Stitch design are approved. The frontend demo uses local fi
 - Automated service and geospatial tests cover validation, claims, ownership and moderation. Browser checks cover the two core journeys and responsive layouts.
 - Phase 3 adds MapLibre, a local OSM extract, opt-in device location, meter-based search zones and provisional boundary checks.
 - Geographic unit and Playwright tests cover boundary behavior, map interaction, location fallbacks and responsive layouts. Field GPS tests and campus access review remain pending.
-- Frontend integration, scheduled cleanup operations, production deployment and campus approval remain pending.
+- Phase 4C connects live authentication, campus access, discovery, creation, claims, archives, profiles and moderation while retaining demo mode. See [Phase 4C](PHASE_4C.md).
+- Scheduled cleanup operations, production deployment and campus approval remain pending.
 
 ## Delivery phases
 
