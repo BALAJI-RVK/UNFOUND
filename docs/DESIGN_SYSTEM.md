@@ -40,7 +40,7 @@ Use a 4 and 8 pixel grid with 12, 16, 24 and 32 pixel spacing. Aim for 44 pixel 
 
 Use 120 ms ease out for state changes and 220 ms with cubic-bezier(0.2, 0, 0, 1) for drawer expansion. Respect reduced motion. Provide visible focus, accessible names and keyboard support. Avoid gradients, glass effects, heavy shadows, decorative badges and ornamental map symbols.
 
-Mobile Explore uses a map with a bottom discovery panel and bottom navigation. Desktop uses a wide map and a right detail panel. Use concise sentence case labels and distinguish search zones from exact hiding positions. The current map is an illustrative local SVG, with no real coordinates or map service.
+Mobile Explore uses a map with a bottom discovery panel and bottom navigation. Desktop uses a wide map and a right detail panel. Use concise sentence case labels and distinguish search zones from exact hiding positions. MapLibre now renders the local, attributed OSM extract using the approved palette. The boundary is provisional and treasure content remains fictional.
 
 ## Route references
 
@@ -61,4 +61,4 @@ Mobile Explore uses a map with a bottom discovery panel and bottom navigation. D
 | Authentication | `/auth` |
 | Moderation | `/moderation` |
 
-The routes use sample content and do not perform authentication, publishing, verification or moderation.
+The routes use sample content and simulate authentication, publishing, verification and moderation locally.
