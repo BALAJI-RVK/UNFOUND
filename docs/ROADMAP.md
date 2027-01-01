@@ -1,6 +1,15 @@
 # Development roadmap
 
-All phases require approval of the architecture and relevant design decisions. No application work has started.
+The architecture and Stitch design are approved. The frontend demo is implemented with local, fictional state. Production services and campus data remain pending.
+
+## Progress
+
+- Frontend foundation and interactive demo routes are complete.
+- Explore, creation, discovery, archive, profile, demo accounts and moderation share a local service interface.
+- Automated service and geospatial tests cover validation, claims, ownership and moderation. Browser checks cover the two core journeys and responsive layouts.
+- Supabase, real mapping, deployment and production authorization remain unimplemented.
+
+## Delivery phases
 
 | Phase | Dependencies | Exit criteria |
 |---|---|---|

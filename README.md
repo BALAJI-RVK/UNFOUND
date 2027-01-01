@@ -4,7 +4,9 @@ UNFOUND is a mobile-first, campus-exclusive platform for physical treasure hunti
 
 ## Development status
 
-The approved architecture and Stitch design system are documented. The React frontend foundation includes responsive shells, reusable UI components and placeholder routes. A standalone Campus Location Lab supports real device GPS experiments. Authentication, publishing, claims and moderation are not connected to a backend yet.
+The React frontend supports interactive treasure exploration, creation, claims, archives, personal management and moderation using fictional demo data. The approved architecture and Stitch design system are documented. A standalone Campus Location Lab supports real device GPS experiments.
+
+The demo starts as a student. Open Profile and select **Switch demo account** to try the second student or administrator. Publish as one student and claim as the other using the displayed demo code. Demo changes and selected images live in memory and reset on refresh. Authentication and authorization are simulations and provide no production security. No backend or real map service is connected.
 
 ## Run the frontend
 
@@ -18,6 +20,7 @@ npm run dev
 Open http://localhost:5173. Run the checks with
 
 ```powershell
+npm test
 npm run lint
 npm run build
 node --test .\prototypes\gps-test\geo.test.cjs
