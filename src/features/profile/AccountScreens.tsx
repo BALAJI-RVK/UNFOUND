@@ -33,7 +33,7 @@ export function Profile() {
     <Link className="row-link" to="/archive?mine=1">Discovery history <ArrowRight size={18} /></Link>
     <h2>Settings & permissions</h2>
     <label className="check-row"><input type="checkbox" checked={credit} onChange={e => service.setCredit(e.target.checked)} /> Show creator credit by default</label>
-    <p className="muted">Campus verification is simulated for this demo. Location uses the illustrative map.</p>
+    <p className="muted">Campus verification is simulated for this demo. The campus map uses provisional OpenStreetMap data.</p>
     {account?.role === 'admin' && <Link className="row-link" to="/moderation"><Shield size={18} /> Moderation queue <ArrowRight size={18} /></Link>}
     <Link className="row-link" to="/auth">Switch demo account <ArrowRight size={18} /></Link>
     <button className="row-link" onClick={() => { service.signOut(); navigate('/auth') }}><LogOut size={18} /> Sign out</button>

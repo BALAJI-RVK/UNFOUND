@@ -1,3 +1,6 @@
+import { campus, demoCenters } from '../geo/campus.ts'
+import { zoneWithin, type LngLat } from '../geo/geometry.ts'
+
 export const categories = ['Ceramic', 'Print', 'Sculpture', 'Metalwork', 'Letters', 'Books'] as const
 export const difficulties = ['Easy', 'Moderate', 'Challenging'] as const
 export const statuses = ['Active', 'Claimed', 'Missing', 'Expired'] as const
@@ -6,11 +9,11 @@ export type Difficulty = typeof difficulties[number]
 export type Status = typeof statuses[number]
 export type Role = 'student' | 'admin'
 export type Account = { id: string; name: string; handle: string; role: Role }
-export type Place = { mode: 'outdoor' | 'indoor'; x: number; y: number; radius: number; building: string; floor: string; room: string }
+export type Place = { mode: 'outdoor' | 'indoor'; center: LngLat; radius: number; building: string; floor: string; room: string }
 export type Treasure = {
   id: string; title: string; category: Category; story: string; clues: string[]; difficulty: Difficulty
   creatorId: string; creatorName: string; anonymous: boolean; image: string; place: Place
-  distance: number; status: Status; expires: number; code: string; hidden?: boolean
+  status: Status; expires: number; code: string; hidden?: boolean
 }
 export type Draft = Pick<Treasure, 'title' | 'category' | 'story' | 'clues' | 'difficulty' | 'anonymous' | 'image' | 'place' | 'expires'>
 export type Claim = { treasureId: string; finderId: string; date: number; proof: string }
@@ -22,22 +25,23 @@ export const accounts: Account[] = [
   { id: 'admin', name: 'Campus Moderator', handle: 'moderator', role: 'admin' },
 ]
 export const buildings = ['Design Studio', 'Library', 'Arts Block']
-export const defaultPlace = (): Place => ({ mode: 'outdoor', x: 59, y: 38, radius: 35, building: buildings[0], floor: '1', room: '' })
-const seed = (id: string, title: string, category: Category, distance: number, radius: number, x: number, y: number, story: string): Treasure => ({
-  id, title, category, distance, story, image: `/artworks/${id}.jpg`, difficulty: 'Moderate',
+export const defaultPlace = (): Place => ({ mode: 'outdoor', center: [...demoCenters[0]], radius: 30, building: buildings[0], floor: '1', room: '' })
+const seed = (id: string, title: string, category: Category, radius: number, center: LngLat, story: string): Treasure => ({
+  id, title, category, story, image: `/artworks/${id}.jpg`, difficulty: 'Moderate',
   clues: ['Look along the public courtyard path.', 'Check the sheltered edge near the steps.'],
   creatorId: 'maya', creatorName: 'Maya Lin-Kuo', anonymous: false, status: 'Active',
   expires: Date.now() + 30 * 86400000, code: id === 'terracotta' ? 'UNF-482-K9' : `UNF-${id.toUpperCase()}`,
-  place: { ...defaultPlace(), x, y, radius },
+  place: { ...defaultPlace(), center: [...center], radius },
 })
 export function initialState(): Snapshot {
   const items = [
-    seed('terracotta', 'Terracotta Relief No. 4', 'Ceramic', 180, 35, 59, 38, 'Fired from raw stoneware and unglazed so it weathers alongside the courtyard concrete.'),
-    seed('zine', 'South Terrace Zine', 'Print', 220, 30, 25, 68, 'A small printed field journal left along the terrace.'),
-    seed('brass', 'Courtyard Brass Plaque', 'Metalwork', 260, 40, 26, 25, 'An etched brass study placed near the courtyard.'),
-    seed('basalt', 'East Lawn Monolith', 'Sculpture', 310, 45, 80, 65, 'A faceted stone study resting near the lawn.'),
+    seed('terracotta', 'Terracotta Relief No. 4', 'Ceramic', 30, demoCenters[0], 'Fired from raw stoneware and unglazed so it weathers alongside the courtyard concrete.'),
+    seed('zine', 'South Terrace Zine', 'Print', 30, demoCenters[1], 'A small printed field journal left along the terrace.'),
+    seed('brass', 'Courtyard Brass Plaque', 'Metalwork', 40, demoCenters[2], 'An etched brass study placed near the courtyard.'),
+    seed('basalt', 'East Lawn Monolith', 'Sculpture', 45, demoCenters[3], 'A faceted stone study resting near the lawn.'),
   ]
-  const own = { ...items[2], id: 'personal', title: 'Brass Index Study', image: '/artworks/brass.jpg', creatorId: 'student', creatorName: accounts[0].name, code: 'UNF-915-K2' }
+  const own = { ...items[2], id: 'personal', title: 'Brass Index Study', image: '/artworks/brass.jpg',
+    place: { ...items[2].place, center: demoCenters[4] }, creatorId: 'student', creatorName: accounts[0].name, code: 'UNF-915-K2' }
   items.push(own, { ...own, id: 'missing', title: 'Terrace Study', status: 'Missing' },
     { ...own, id: 'expired', title: 'Archive Study', status: 'Expired' },
     { ...items[1], id: 'archived', title: 'Field Notes on Stairs', status: 'Claimed' })
@@ -74,7 +78,8 @@ export function createDemoService(): TreasureService {
     if (d.story.trim().length < 10 || d.story.length > 1000) throw new Error('Use a story of 10 to 1,000 characters.')
     if (!d.clues.length || d.clues.some(c => !c.trim() || c.length > 200)) throw new Error('Add at least one clue, up to 200 characters each.')
     if (!categories.includes(d.category) || !difficulties.includes(d.difficulty)) throw new Error('Choose a valid category and difficulty.')
-    if (d.place.radius < 5 || d.place.radius > 100) throw new Error('Choose a radius from 5 to 100 m.')
+    if (!Number.isFinite(d.place.radius) || d.place.radius < 5 || d.place.radius > 100) throw new Error('Choose a radius from 5 to 100 m.')
+    if (d.place.mode === 'outdoor' && !zoneWithin(campus.boundary, d.place.center, d.place.radius)) throw new Error('Choose a search area inside the provisional campus boundary.')
     if (d.place.mode === 'indoor' && (!buildings.includes(d.place.building) || !d.place.floor)) throw new Error('Choose a building and floor.')
     if (d.expires <= Date.now()) throw new Error('Choose a future expiry.')
   }
@@ -88,7 +93,7 @@ export function createDemoService(): TreasureService {
       if (state.treasures.filter(t => t.creatorId === a.id && t.status === 'Active').length >= 3) throw new Error('You can have at most three active treasures.')
       const id = crypto.randomUUID()
       const t: Treasure = { ...draft, title: draft.title.trim(), id, creatorId: a.id, creatorName: a.name, status: 'Active',
-        distance: 120, code: 'UNF-' + id.slice(0, 8).toUpperCase() }
+        code: 'UNF-' + id.slice(0, 8).toUpperCase() }
       emit({ ...state, treasures: [t, ...state.treasures] }); return t
     },
     update: (id, changes) => {

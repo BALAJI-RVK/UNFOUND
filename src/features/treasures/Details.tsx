@@ -5,6 +5,8 @@ import { ActionLink, ErrorMessage, Screen } from '../../components/Screen'
 import { Button, Overlay, OverlayClose } from '../../components/ui'
 import { useDemo } from '../../demo/context'
 import type { Treasure } from '../../demo/store'
+import { useGeolocation } from '../../geo/location'
+import { zoneDistance } from '../../geo/geometry'
 
 export function ArtworkRow({ treasure: t }: { treasure: Treasure }) {
   return <div className="photo-preview"><img src={t.image} alt="" /><span><small className="accent">{t.category} · {t.difficulty}</small><strong>{t.title}</strong></span></div>
@@ -28,16 +30,19 @@ function ReportForm({ id }: { id: string }) {
 }
 export function Details() {
   const { id } = useParams(), { treasures, account, now } = useDemo()
+  const { fix, mode } = useGeolocation()
   const t = treasures.find(item => item.id === id)
   if (!t || t.hidden && t.creatorId !== account?.id && account?.role !== 'admin') return <Screen title="Treasure details"><p>Treasure not found.</p><ActionLink to="/explore">Return to explore</ActionLink></Screen>
   const active = !t.hidden && t.status === 'Active' && t.expires > now
+  const proximity = fix && t.place.mode === 'outdoor' ? zoneDistance(fix.position, t.place.center, t.place.radius, fix.accuracy) : null
   return <Screen title="Treasure details" trailing={<Overlay title="Report treasure" trigger={<Button variant="ghost" aria-label="Report"><Flag size={18} /></Button>}><ReportForm id={t.id} /></Overlay>} action={active && t.creatorId !== account?.id
     ? <ActionLink to={`/claim/${t.id}`}>I found it</ActionLink> : <ActionLink to="/explore/list">Return to explore</ActionLink>}>
     <img className="screen-hero" src={t.image} alt={t.title} />
     <div className="card-meta"><span className="accent">{t.category}</span><small>Difficulty: {t.difficulty}</small></div>
     <h1>{t.title}</h1><p className="muted">{t.anonymous ? 'Placed anonymously' : `Placed by ${t.creatorName}`} · {active ? 'Active' : t.status}</p>
-    <div className="facts"><div>Distance<strong>~{t.distance} m</strong></div><div>Search radius<strong>{t.place.mode === 'outdoor' ? `${t.place.radius} m zone` : 'Indoor'}</strong></div>
+    <div className="facts"><div>Distance to zone<strong>{proximity ? `~${Math.round(proximity.areaDistance)} m` : 'Unavailable'}</strong></div><div>Search radius<strong>{t.place.mode === 'outdoor' ? `${t.place.radius} m zone` : 'Indoor'}</strong></div>
       <div>Environment<strong>{t.place.mode === 'outdoor' ? 'Outdoor' : t.place.building}</strong></div></div>
+    {proximity && <p className="muted">{mode === 'simulated' ? 'Simulated' : 'Device'} location · ~{Math.round(proximity.centerDistance)} m to zone center</p>}
     {t.place.mode === 'indoor' && <p>Floor {t.place.floor}{t.place.room ? ` · ${t.place.room}` : ''}</p>}
     <h2>Story</h2><p>{t.story}</p><h2>Field clues</h2>
     {t.clues.map((clue, i) => <p className="outlined" key={i}><span className="accent">0{i + 1}</span> &nbsp; {clue}</p>)}

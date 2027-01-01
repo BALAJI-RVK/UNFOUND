@@ -6,7 +6,9 @@ import { Button, Field } from '../../components/ui'
 import { useDemo } from '../../demo/context'
 import { buildings, categories, defaultPlace, difficulties, type Category, type Difficulty, type Draft } from '../../demo/store'
 import { compressImage } from '../../demo/images'
-import { IllustrativeMap } from '../explore/IllustrativeMap'
+import { GeographicMap } from '../explore/GeographicMap'
+import { campus } from '../../geo/campus'
+import { destination, zoneWithin } from '../../geo/geometry'
 
 export function PhotoPicker({ value, onChange, label = 'Artwork photograph' }:
   { value: string; onChange: (s: string) => void; label?: string }) {
@@ -50,7 +52,11 @@ export function CreationFlow() {
     try {
       validateText()
       if (step === 1) { navigate('/hide/location' + suffix); return }
-      if (step === 2) { navigate('/hide/review' + suffix); return }
+      if (step === 2) {
+        if (draft.place.mode === 'outdoor' && !zoneWithin(campus.boundary, draft.place.center, draft.place.radius))
+          throw new Error('Move the entire search zone inside the provisional campus boundary.')
+        navigate('/hide/review' + suffix); return
+      }
       if (!safe) throw new Error('Confirm that the placement is safe and publicly accessible.')
       const cleaned = { ...draft, clues: draft.clues.map(c => c.trim()).filter(Boolean), image: draft.image || '/artworks/terracotta.jpg' }
       const t = existing ? (service.update(existing.id, cleaned), existing) : service.publish(cleaned)
@@ -78,16 +84,18 @@ export function CreationFlow() {
       {step === 2 && <>
         <div className="segmented">{(['outdoor', 'indoor'] as const).map(mode => <Button key={mode} variant={draft.place.mode === mode ? 'primary' : 'ghost'} onClick={() => place({ mode })}>{mode === 'outdoor' ? 'Outdoor' : 'Indoor'}</Button>)}</div>
         {draft.place.mode === 'outdoor' ? <>
-          <p className="muted">Illustrative map. Select a public search area. No real campus coordinates are used.</p>
-          <div className="location-map"><IllustrativeMap treasures={[]} selected={null} onSelect={() => {}} onPlace={(x, y) => place({ x, y })} placement={draft.place} /></div>
+          <p className="muted">Select a public search area on the provisional map. The center represents the search zone. Choose a safe, publicly accessible area.</p>
+          <div className="location-map"><GeographicMap treasures={[]} selected={null} onSelect={() => {}} onPlace={center => place({ center })} placement={draft.place} /></div>
           <label className="field">Public search radius · {draft.place.radius} m<input type="range" min="5" max="100" value={draft.place.radius} onChange={e => place({ radius: Number(e.target.value) })} /></label>
-          <div className="two-col">{(['x', 'y'] as const).map(axis => <label className="field" key={axis}>Zone {axis === 'x' ? 'horizontal' : 'vertical'} position
-            <input type="range" min="0" max="100" value={draft.place[axis]} onChange={e => place({ [axis]: Number(e.target.value) })} /></label>)}</div>
+          <p className="muted">Recommended starting range 25–50 m. Advanced range 5–100 m.</p>
+          <div className="chips" aria-label="Adjust zone center by 10 meters">{([['North', 0], ['East', 90], ['South', 180], ['West', 270]] as const).map(([label, bearing]) =>
+            <Button key={label} variant="secondary" onClick={() => place({ center: destination(draft.place.center, 10, bearing) })}>{label}</Button>)}</div>
+          {!zoneWithin(campus.boundary, draft.place.center, draft.place.radius) && <ErrorMessage>The search zone must fit within the provisional boundary.</ErrorMessage>}
         </> : <>
           <label className="field">Building<select value={draft.place.building} onChange={e => place({ building: e.target.value })}>{buildings.map(b => <option key={b}>{b}</option>)}</select></label>
           <label className="field">Floor<select value={draft.place.floor} onChange={e => place({ floor: e.target.value })}>{['Ground', '1', '2', '3'].map(f => <option key={f}>{f}</option>)}</select></label>
           <Field label="Permitted room (optional)" value={draft.place.room} maxLength={60} onChange={e => place({ room: e.target.value })} />
-          <p className="muted">Indoor hunts use building and floor hints. Avoid restricted rooms.</p>
+          <p className="muted">Building and floor options are fictional examples. Use permitted public areas only. GPS cannot identify rooms or floors.</p>
         </>}
       </>}
       {step === 3 && <>

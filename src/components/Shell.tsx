@@ -21,9 +21,9 @@ export function Shell() {
           <Icon size={18} />{label}
         </NavLink>)}
       </nav>
-      <span className="header-campus">North Campus <span>· Illustrative</span></span>
+      <span className="header-campus">KL University <span>· Provisional</span></span>
       <Link className="desktop-hide button button-primary" to="/hide"><Plus size={18} /> Hide</Link>
-      <span className="mobile-count">{pathname.startsWith('/explore') ? `${treasures.filter(t => t.status === 'Active' && !t.hidden && t.place.mode === 'outdoor' && t.expires > now).length} active zones` : pathname === '/profile' ? 'North Campus' : `${treasures.filter(t => t.status === 'Claimed' && !t.hidden).length} documented`}</span>
+      <span className="mobile-count">{pathname.startsWith('/explore') ? `${treasures.filter(t => t.status === 'Active' && !t.hidden && t.place.mode === 'outdoor' && t.expires > now).length} active zones` : pathname === '/profile' ? 'KL University' : `${treasures.filter(t => t.status === 'Claimed' && !t.hidden).length} documented`}</span>
     </header>}
     <div className="shell-content"><Outlet /></div>
     {chrome && <nav className="mobile-nav" aria-label="Main navigation">

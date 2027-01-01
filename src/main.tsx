@@ -12,7 +12,8 @@ import './styles/global.css'
 import { App } from './app/App'
 import { DemoProvider } from './demo/context'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { LocationProvider } from './geo/location'
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode><ErrorBoundary><MotionConfig reducedMotion="user"><DemoProvider><BrowserRouter><App /></BrowserRouter></DemoProvider></MotionConfig></ErrorBoundary></StrictMode>,
+  <StrictMode><ErrorBoundary><MotionConfig reducedMotion="user"><DemoProvider><BrowserRouter><LocationProvider><App /></LocationProvider></BrowserRouter></DemoProvider></MotionConfig></ErrorBoundary></StrictMode>,
 )
