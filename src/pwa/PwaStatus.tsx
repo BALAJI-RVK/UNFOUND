@@ -4,6 +4,7 @@ import { Button, Overlay } from '../components/ui'
 import { Download, X } from 'lucide-react'
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
+declare global { interface Window { __unfoundInstall?: { event: InstallEvent | null; installed: boolean } } }
 type Connection = EventTarget & { effectiveType?: string }
 const connection = () => (navigator as Navigator & { connection?: Connection }).connection
 const slowConnection = () => ['slow-2g', '2g'].includes(connection()?.effectiveType ?? '')
@@ -16,9 +17,12 @@ export function InstallControl({ banner = false }: { banner?: boolean }) {
   const { installed, prompt } = useContext(InstallContext)
   if (installed) return null
   const action = <Button variant={banner ? 'primary' : 'secondary'} onClick={prompt ?? undefined}><Download size={17} /> Install UNFOUND</Button>
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1
+  const android = /Android/i.test(navigator.userAgent)
   return prompt ? action : <Overlay title="Install UNFOUND" trigger={action}>
-    <p>On iPhone or iPad, open this site in Safari, tap Share, then Add to Home Screen.</p>
-    <p>On Android, open the browser menu and choose Install app or Add to Home screen. On desktop, use the install icon in the address bar when available.</p>
+    {ios ? <p>Open UNFOUND in Safari, tap Share, then Add to Home Screen.</p> : android ?
+      <p>In Chrome, open the three-dot menu and choose Install app or Add to Home screen. The native prompt is available only when Chrome offers it.</p> :
+      <p>Use your browser’s install icon or menu if installation is available.</p>}
   </Overlay>
 }
 export function PwaStatus({ children }: { children: ReactNode }) {
@@ -26,8 +30,8 @@ export function PwaStatus({ children }: { children: ReactNode }) {
   const [offline, setOffline] = useState(!navigator.onLine)
   const [slow, setSlow] = useState(slowConnection)
   const [waiting, setWaiting] = useState<ServiceWorker | null>(null)
-  const [install, setInstall] = useState<InstallEvent | null>(null)
-  const [installed, setInstalled] = useState(standalone)
+  const [install, setInstall] = useState<InstallEvent | null>(() => window.__unfoundInstall?.event ?? null)
+  const [installed, setInstalled] = useState(() => window.__unfoundInstall?.installed || standalone())
   const [hidden, setHidden] = useState(dismissed)
   const updating = useRef(false)
   useEffect(() => {
@@ -36,15 +40,10 @@ export function PwaStatus({ children }: { children: ReactNode }) {
     const networkConnection = connection()
     networkConnection?.addEventListener('change', quality)
     quality()
-    const prompt = (event: Event) => { event.preventDefault(); setInstall(event as InstallEvent) }
+    const sync = () => { setInstall(window.__unfoundInstall?.event ?? null); setInstalled(window.__unfoundInstall?.installed || standalone()) }
     const changed = () => { if (updating.current) window.location.reload() }
     window.addEventListener('online', network); window.addEventListener('offline', network)
-    const complete = () => { setInstalled(true); setInstall(null) }
-    const display = window.matchMedia('(display-mode: standalone)')
-    const displayChanged = () => setInstalled(standalone())
-    display.addEventListener('change', displayChanged)
-    window.addEventListener('appinstalled', complete)
-    window.addEventListener('beforeinstallprompt', prompt)
+    window.addEventListener('unfound-install-change', sync); sync()
     if (import.meta.env.PROD && 'serviceWorker' in navigator) {
       navigator.serviceWorker.addEventListener('controllerchange', changed)
       void navigator.serviceWorker.register('/sw.js').then(registration => {
@@ -60,16 +59,17 @@ export function PwaStatus({ children }: { children: ReactNode }) {
     return () => {
       window.removeEventListener('online', network); window.removeEventListener('offline', network)
       networkConnection?.removeEventListener('change', quality)
-      window.removeEventListener('beforeinstallprompt', prompt)
-      window.removeEventListener('appinstalled', complete)
-      display.removeEventListener('change', displayChanged)
+      window.removeEventListener('unfound-install-change', sync)
       if ('serviceWorker' in navigator) navigator.serviceWorker.removeEventListener('controllerchange', changed)
     }
   }, [])
   const prompt = install ? () => {
+    if (window.__unfoundInstall?.event !== install) return
+    window.__unfoundInstall.event = null; setInstall(null)
+    // prompt() must run directly in the click's user activation.
     void install.prompt().then(() => install.userChoice).then(choice => {
       if (choice.outcome === 'dismissed') { setHidden(true); try { localStorage.setItem('unfound-install-dismissed', '1') } catch { /* unavailable */ } }
-    }).catch(() => { /* Browser may reject a stale prompt. */ }).finally(() => setInstall(null))
+    }).catch(() => { /* Browser may reject a stale prompt. */ })
   } : null
   return <InstallContext.Provider value={{ installed, prompt }}>
     {offline && <div className="offline-notice" role="status">Offline · Browsing the saved shell. Publishing and claims require a connection.</div>}

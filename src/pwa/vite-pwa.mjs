@@ -13,7 +13,7 @@ export function publicShell() {
         this.emitFile({ type: 'asset', fileName: 'release.json',
           source: JSON.stringify({ commit: env.CF_PAGES_COMMIT_SHA }) + '\n' })
       }
-      const publicFiles = ['/manifest.webmanifest', '/maps/klu-osm.geojson', '/maps/klu-verified-overlay.geojson',
+      const publicFiles = ['/manifest.webmanifest', '/install-capture.js', '/maps/klu-osm.geojson', '/maps/klu-verified-overlay.geojson',
         ...readdirSync(resolve('public/icons')).map(n => '/icons/' + n),
         ...readdirSync(resolve('public/artworks')).map(n => '/artworks/' + n)]
       const assets = Object.keys(bundle).filter(n => n.startsWith('assets/') && !n.endsWith('.map')).map(n => '/' + n)
