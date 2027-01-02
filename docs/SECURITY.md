@@ -16,6 +16,8 @@ Treat the browser, uploaded files, GPS and client supplied identifiers as untrus
 
 ## Identity and access
 
+Phase 5A.2 adds a private student access queue, server-verified invitations, current-membership checks and suspension. See [administrator onboarding](PHASE_5A2.md) for retention, operational limits and activation. Email ownership and administrator approval are both required for campus access.
+
 Confirm the university email domain and eligibility with KL University. Require email confirmation and trusted membership activation. Domain ownership alone may include staff or former students, so define a renewal and revocation process. Disable anonymous sign in for protected access. Never trust editable user metadata for roles. Require stronger authentication for moderators and audit their actions.
 
 Use RLS for active campus membership and ownership. Keep private placements, email addresses, role grants and code verifiers outside exposed projections. Anonymity hides identity from peers while preserving accountability to authorized moderators. Avoid exposing owner IDs through joins, media paths or claim responses.

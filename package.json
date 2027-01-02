@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "test": "node --experimental-strip-types --test tests/demo-store.test.mjs tests/geography.test.mjs tests/backend-services.test.mjs tests/live-models.test.mjs && node --test prototypes/gps-test/geo.test.cjs",
+    "test": "node --experimental-strip-types --test tests/demo-store.test.mjs tests/geography.test.mjs tests/backend-services.test.mjs tests/live-models.test.mjs tests/onboarding.test.mjs && node --test prototypes/gps-test/geo.test.cjs",
     "test:images": "npx --yes deno@2.9.10 test --no-config --allow-read supabase/tests/image.test.ts",
     "test:browser": "playwright test",
     "preview": "vite preview"

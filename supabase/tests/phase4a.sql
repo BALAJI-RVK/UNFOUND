@@ -3,11 +3,12 @@
 begin;
 create temporary table test_values(key text primary key, value text);
 grant select,insert,update on test_values to authenticated;
-insert into auth.users(id) values
- ('20000000-0000-4000-8000-000000000001'),
- ('20000000-0000-4000-8000-000000000002'),
- ('20000000-0000-4000-8000-000000000003'),
- ('20000000-0000-4000-8000-000000000004');
+insert into auth.users(id,email,email_confirmed_at)
+select id,id::text||'@example.invalid',now() from (values
+ ('20000000-0000-4000-8000-000000000001'::uuid),
+ ('20000000-0000-4000-8000-000000000002'::uuid),
+ ('20000000-0000-4000-8000-000000000003'::uuid),
+ ('20000000-0000-4000-8000-000000000004'::uuid)) x(id);
 insert into public.universities(id,name) values ('30000000-0000-4000-8000-000000000001','Test university');
 insert into public.campuses(id,university_id,name,boundary,boundary_status,placement_policy_approved)
 select id,'30000000-0000-4000-8000-000000000001',name,

@@ -1,8 +1,9 @@
 -- Fictional, transaction-scoped checks for Phase 4C projections and retries.
 begin;
-insert into auth.users(id) values
- ('81000000-0000-4000-8000-000000000001'),('81000000-0000-4000-8000-000000000002'),
- ('81000000-0000-4000-8000-000000000003'),('81000000-0000-4000-8000-000000000004');
+insert into auth.users(id,email,email_confirmed_at)
+select id,id::text||'@example.invalid',now() from (values
+ ('81000000-0000-4000-8000-000000000001'::uuid),('81000000-0000-4000-8000-000000000002'::uuid),
+ ('81000000-0000-4000-8000-000000000003'::uuid),('81000000-0000-4000-8000-000000000004'::uuid)) x(id);
 insert into public.universities(id,name) values ('82000000-0000-4000-8000-000000000001','Fictional projection university');
 insert into public.campuses(id,university_id,name,boundary,boundary_status,placement_policy_approved)
 values ('83000000-0000-4000-8000-000000000001','82000000-0000-4000-8000-000000000001',

@@ -1,6 +1,7 @@
 -- Operator-only rollback test. Never use real accounts or campus records.
 begin;
-insert into auth.users(id) values ('70000000-0000-4000-8000-000000000001');
+insert into auth.users(id,email,email_confirmed_at) values
+ ('70000000-0000-4000-8000-000000000001','fixture-image@example.invalid',now());
 insert into public.universities(id,name) values
   ('71000000-0000-4000-8000-000000000001','Fictional quota university');
 insert into public.campuses(id,university_id,name) values

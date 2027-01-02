@@ -11,6 +11,6 @@ export default tseslint.config(
     plugins: { 'react-hooks': reactHooks },
     rules: { ...reactHooks.configs.recommended.rules } },
   { files: ['*.js'], languageOptions: { globals: globals.node } },
-  { files: ['scripts/invite-student.mjs', 'scripts/cleanup-images.mjs', 'supabase/tests/**/*.mjs',
-    'tests/backend-services.test.mjs'], languageOptions: { globals: globals.node } },
+  { files: ['scripts/invite-student.mjs', 'scripts/cleanup-images.mjs', 'scripts/bootstrap-admin.mjs', 'supabase/tests/**/*.mjs',
+    'tests/backend-services.test.mjs', 'tests/onboarding.test.mjs'], languageOptions: { globals: globals.node } },
 )
