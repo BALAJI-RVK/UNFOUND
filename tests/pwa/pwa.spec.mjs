@@ -51,3 +51,16 @@ test('reports slow connections without treating them as offline', async ({ page 
   })
   await expect(page.getByText('Slow connection · Uploads and map loading may take longer.')).toHaveCount(0)
 })
+
+test('reports the running worker and checks updates only in diagnostic mode', async ({ page }) => {
+  await page.goto('/explore')
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+  await expect(page.getByLabel('PWA diagnostics')).toHaveCount(0)
+  await page.goto('/explore?pwa-debug=1')
+  const diagnostics = page.getByLabel('PWA diagnostics')
+  await expect(diagnostics).toContainText('unfound-shell-')
+  expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).updateViaCache)).toBe('none')
+  await diagnostics.getByRole('button', { name: 'Check for updates' }).click()
+  await expect(diagnostics).toContainText('Update check completed')
+})

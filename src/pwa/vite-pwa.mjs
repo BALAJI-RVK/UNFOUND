@@ -3,6 +3,8 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { env } from 'node:process'
 
+export const buildId = () => /^[0-9a-f]{40}$/i.test(env.CF_PAGES_COMMIT_SHA ?? '') ? env.CF_PAGES_COMMIT_SHA : 'local'
+
 export function publicShell() {
   return {
     name: 'unfound-public-shell',
@@ -26,7 +28,9 @@ export function publicShell() {
       for (const file of publicFiles) hash.update(readFileSync(resolve('public' + file)))
       const template = readFileSync(resolve('src/pwa/service-worker-template.js'), 'utf8')
       hash.update(template)
+      const build = buildId()
       const source = template.replace('= __CACHE_NAME__', '= ' + JSON.stringify('unfound-shell-' + hash.digest('hex').slice(0, 16)))
+        .replace('= __BUILD_ID__', '= ' + JSON.stringify(build))
         .replace('= __PRECACHE__', '= ' + JSON.stringify(precache)).replace('Set(__PUBLIC__)', 'Set(' + JSON.stringify(allowed) + ')')
       this.emitFile({ type: 'asset', fileName: 'sw.js', source })
     },

@@ -5,14 +5,13 @@ test('install suggestion can be dismissed and remains dismissed', async ({ page 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/explore')
   await expect(page.getByRole('complementary', { name: 'Install UNFOUND' })).toBeVisible()
-  await page.getByRole('button', { name: 'Install UNFOUND' }).click()
-  await expect(page.getByRole('dialog', { name: 'Install UNFOUND' })).toBeVisible()
-  await page.keyboard.press('Escape')
+  await page.getByText('Installation help').click()
+  await expect(page.getByText('Use your browser’s install icon', { exact: false })).toBeVisible()
   await page.getByRole('button', { name: 'Dismiss install suggestion' }).click()
   await page.reload()
   await expect(page.getByRole('complementary', { name: 'Install UNFOUND' })).toHaveCount(0)
   await page.goto('/profile')
-  await expect(page.getByRole('button', { name: 'Install UNFOUND' })).toBeVisible()
+  await expect(page.getByText('Installation help')).toBeVisible()
 })
 
 test('anonymous attribution combines with a physical category', async ({ page }) => {

@@ -1,5 +1,6 @@
-/* global self, caches, fetch, URL, Request, __CACHE_NAME__, __PRECACHE__, __PUBLIC__ */
+/* global self, caches, fetch, URL, Request, __CACHE_NAME__, __BUILD_ID__, __PRECACHE__, __PUBLIC__ */
 const CACHE = __CACHE_NAME__
+const BUILD = __BUILD_ID__
 const PRECACHE = __PRECACHE__
 const PUBLIC = new Set(__PUBLIC__)
 self.addEventListener('install', event => {
@@ -14,6 +15,7 @@ self.addEventListener('activate', event => {
 })
 self.addEventListener('message', event => {
   if (event.data === 'ACTIVATE_UPDATE') void self.skipWaiting()
+  if (event.data === 'GET_VERSION') event.ports[0]?.postMessage({ cache: CACHE, build: BUILD })
 })
 self.addEventListener('fetch', event => {
   const request = event.request, url = new URL(request.url)

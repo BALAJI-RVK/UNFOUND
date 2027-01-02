@@ -1,20 +1,25 @@
-/* global window, navigator, localStorage, Event */
-// Capture the one-use browser event before React and its lazy chunks initialize.
+/* global window, navigator, Event */
+// Run before the application bundle so the one-use browser event is retained.
 (() => {
-  const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
-  let saved = false
-  try { saved = localStorage.getItem('unfound-installed') === '1' } catch { /* Storage unavailable. */ }
-  const state = window.__unfoundInstall = { event: null, installed: standalone() || saved }
-  const changed = () => window.dispatchEvent(new Event('unfound-install-change'))
+  const mode = window.matchMedia('(display-mode: standalone)')
+  const standalone = () => mode.matches || navigator.standalone === true
+  let installedInTab = false
+  const state = window.__unfoundInstall = { event: null, installed: standalone(), offered: false }
+  const sync = () => {
+    state.installed = standalone() || installedInTab
+    if (state.installed) state.event = null
+    window.dispatchEvent(new Event('unfound-install-change'))
+  }
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault()
-    if (!state.installed) { state.event = event; changed() }
+    state.offered = true
+    if (!state.installed) state.event = event
+    sync()
   })
-  const complete = () => {
-    state.installed = true; state.event = null
-    try { localStorage.setItem('unfound-installed', '1') } catch { /* Storage unavailable. */ }
-    changed()
-  }
-  window.addEventListener('appinstalled', complete)
-  window.matchMedia('(display-mode: standalone)').addEventListener('change', event => { if (event.matches) complete() })
+  window.addEventListener('appinstalled', () => { installedInTab = true; sync() })
+  mode.addEventListener('change', () => {
+    // A tab opened in a normal browser cannot reliably determine installation state.
+    if (!mode.matches) installedInTab = false
+    sync()
+  })
 })()
