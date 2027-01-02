@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { mapStyle, previewStyle, type MapStyle } from '../../geo/map-styles'
 import * as maplibregl from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import type { GeoJSONSource, Map as LibreMap, Marker, StyleSpecification } from 'maplibre-gl'
-import type { FeatureCollection, Polygon } from 'geojson'
+import type { GeoJSONSource, Map as LibreMap, Marker } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { LocateFixed } from 'lucide-react'
 import { Button } from '../../components/ui'
@@ -18,36 +19,13 @@ export type MapProps = {
   treasures: Treasure[]; selected: Treasure | null; onSelect: (t: Treasure) => void
   onPlace?: (center: LngLat) => void; placement?: { center: LngLat; radius: number; privatePoint?: LngLat }
 }
-const empty = (): FeatureCollection<Polygon> => ({ type: 'FeatureCollection', features: [] })
-const style: StyleSpecification = {
-  version: 8,
-  sources: {
-    osm: { type: 'geojson', data: '/maps/klu-osm.geojson', attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>' },
-    zones: { type: 'geojson', data: empty() },
-    halo: { type: 'geojson', data: empty() },
-    accuracy: { type: 'geojson', data: empty() },
-  },
-  layers: [
-    { id: 'background', type: 'background', paint: { 'background-color': '#efefe9' } },
-    { id: 'green', type: 'fill', source: 'osm', filter: ['==', ['get', 'kind'], 'green'], paint: { 'fill-color': '#dde6d5' } },
-    { id: 'water', type: 'fill', source: 'osm', filter: ['==', ['get', 'kind'], 'water'], paint: { 'fill-color': '#d5e3ee' } },
-    { id: 'waterway', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'waterway'], paint: { 'line-color': '#b8d5e8', 'line-width': 4 } },
-    { id: 'buildings', type: 'fill', source: 'osm', filter: ['==', ['get', 'kind'], 'building'], paint: { 'fill-color': '#e3e3dc', 'fill-outline-color': '#c8c9c1' } },
-    { id: 'roads-edge', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'road'], paint: { 'line-color': '#cbccc4', 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 2, 18, 14] } },
-    { id: 'roads', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'road'], paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1, 18, 11] } },
-    { id: 'paths', type: 'line', source: 'osm', filter: ['==', ['get', 'kind'], 'path'], paint: { 'line-color': '#ffffff', 'line-width': 3 } },
-    { id: 'zone-fill', type: 'fill', source: 'zones', paint: { 'fill-color': '#bd4029', 'fill-opacity': .13 } },
-    { id: 'zone-line', type: 'line', source: 'zones', paint: { 'line-color': '#bd4029', 'line-width': ['case', ['get', 'selected'], 2.5, 1.5] } },
-    { id: 'zone-halo', type: 'line', source: 'halo', paint: { 'line-color': '#bd4029', 'line-width': 1, 'line-opacity': .6, 'line-dasharray': [3, 3] } },
-    { id: 'accuracy-fill', type: 'fill', source: 'accuracy', paint: { 'fill-color': '#286be0', 'fill-opacity': .15 } },
-    { id: 'accuracy-line', type: 'line', source: 'accuracy', paint: { 'line-color': '#286be0', 'line-width': 1 } },
-  ],
-}
 function feature(center: LngLat, radius: number, selected = false, id = '') {
   return { type: 'Feature' as const, properties: { selected, id }, geometry: circle(center, radius) }
 }
 export function GeographicMap({ treasures, selected, onSelect, onPlace, placement }: MapProps) {
   const { mode: appMode } = useDemo()
+  const [params] = useSearchParams()
+  const preview = previewStyle(params.get('mapStyle'), import.meta.env.DEV)
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<LibreMap | null>(null)
   const placeCallback = useRef(onPlace)
@@ -55,39 +33,49 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
   const initialCenter = useRef(placement?.center ?? selected?.place.center ?? simulatedPosition)
   const initialPlacement = useRef(Boolean(placement))
   const selectedId = useRef(selected?.id)
-  const [ready, setReady] = useState(false), [failed, setFailed] = useState(false), [controls, setControls] = useState(false)
+  const [loadedStyle, setLoadedStyle] = useState<MapStyle | null>(null), [failedStyle, setFailedStyle] = useState<MapStyle | null>(null)
+  const [controls, setControls] = useState(false)
+  const ready = loadedStyle === preview, failed = failedStyle === preview
   const location = useGeolocation()
   const { fix, mode } = location
   useEffect(() => { placeCallback.current = onPlace }, [onPlace])
   useEffect(() => { selection.current = { treasures, onSelect } }, [treasures, onSelect])
   useEffect(() => {
-    if (!container.current) return
-    let instance: LibreMap
-    try {
-      instance = new maplibregl.Map({ container: container.current, style, center: initialCenter.current,
-        zoom: initialPlacement.current ? (container.current.clientWidth < 600 ? 17 : 17.5) :
-          (container.current.clientWidth < 600 ? 16.3 : 17),
-        maxBounds: mapBounds,
-        maxZoom: 20, minZoom: 13,
-        attributionControl: { compact: false }, dragRotate: false, pitchWithRotate: false })
-    } catch { queueMicrotask(() => setFailed(true)); return }
-    map.current = instance
-    instance.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left')
-    instance.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
-    instance.on('load', () => setReady(true))
-    instance.on('movestart', () => instance.getContainer().removeAttribute('data-map-ready'))
-    instance.on('idle', () => instance.getContainer().setAttribute('data-map-ready', 'true'))
-    instance.on('error', () => setFailed(true))
-    instance.on('click', e => placeCallback.current?.([e.lngLat.lng, e.lngLat.lat]))
-    instance.on('click', 'zone-fill', e => {
-      const id = e.features?.[0]?.properties?.id
-      const treasure = selection.current.treasures.find(t => t.id === id)
-      if (treasure) selection.current.onSelect(treasure)
-    })
-    const observer = new ResizeObserver(() => instance.resize())
-    observer.observe(container.current)
-    return () => { observer.disconnect(); instance.remove(); map.current = null }
-  }, [])
+    let cancelled = false
+    let instance: LibreMap | undefined
+    let observer: ResizeObserver | undefined
+    queueMicrotask(() => { if (!cancelled) setLoadedStyle(null) })
+    async function initialize() {
+      await document.fonts?.load('12px Inter').catch(() => {})
+      if (cancelled || !container.current) return
+      try {
+        instance = new maplibregl.Map({ container: container.current, style: mapStyle(preview), center: initialCenter.current, pitch: preview === 'relief' ? 35 : 0,
+          zoom: initialPlacement.current ? (container.current.clientWidth < 600 ? 17 : 17.5) :
+            (container.current.clientWidth < 600 ? 16.3 : 17),
+          maxBounds: mapBounds,
+          maxZoom: 20, minZoom: 13,
+          attributionControl: { compact: false }, dragRotate: false, pitchWithRotate: false })
+      } catch { setFailedStyle(preview); return }
+      const current = instance
+      map.current = current
+      current.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left')
+      current.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
+      current.on('load', () => { setLoadedStyle(preview); setFailedStyle(null) })
+      current.on('movestart', () => current.getContainer().removeAttribute('data-map-ready'))
+      current.on('idle', () => current.getContainer().setAttribute('data-map-ready', 'true'))
+      current.on('error', () => setFailedStyle(preview))
+      current.on('click', e => placeCallback.current?.([e.lngLat.lng, e.lngLat.lat]))
+      current.on('click', 'zone-fill', e => {
+        const id = e.features?.[0]?.properties?.id
+        const treasure = selection.current.treasures.find(t => t.id === id)
+        if (treasure) selection.current.onSelect(treasure)
+      })
+      observer = new ResizeObserver(() => current.resize())
+      observer.observe(container.current)
+    }
+    void initialize()
+    return () => { cancelled = true; observer?.disconnect(); instance?.remove(); map.current = null }
+  }, [preview])
   useEffect(() => {
     if (!ready || !map.current || selectedId.current === selected?.id) return
     selectedId.current = selected?.id
@@ -144,9 +132,12 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
     <div className="libre-canvas" ref={container} aria-label="Geographical map" />
     {failed && <div className="geo-failure" role="alert">Map rendering is unavailable on this device. Use the list or try a WebGL-enabled browser.</div>}
     <div className="geo-map-label"><span>{appMode === 'demo' ? 'Provisional campus map' : 'Local map coverage'}</span><small>{mode === 'simulated' ? 'Simulated location' : mode === 'device' ? 'Device location' : 'Location off'}{fix ? ` · ±${Math.round(fix.accuracy)} m` : ''}</small></div>
-    <Button variant="secondary" className="geo-locate" aria-label="Location options" aria-expanded={controls} onClick={() => setControls(!controls)}><LocateFixed size={19} /></Button>
+    {appMode === 'live' && !fix ? <Button variant="secondary" className="geo-enable" onClick={location.startDevice}>
+      <LocateFixed size={19} /> Enable location</Button> :
+      <Button variant="secondary" className="geo-locate" aria-label="Location options" aria-expanded={controls} onClick={() => setControls(!controls)}><LocateFixed size={19} /></Button>}
     {controls && <div className="geo-controls">
       <strong>Location options</strong>
+      <small>Red outlines show search zones. Blue shows device-reported uncertainty.</small>
       <Button variant="secondary" onClick={location.startDevice}>Use device location</Button>
       {appMode === 'demo' && <Button variant="secondary" onClick={location.simulate}>Simulated location</Button>}
       <Button variant="ghost" onClick={location.stop}>Stop location</Button>

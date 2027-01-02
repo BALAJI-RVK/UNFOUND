@@ -1,0 +1,71 @@
+{
+  "environment": "Local Vite development server, Chromium SwiftShader, cold browser contexts; single samples",
+  "metrics": [
+    {
+      "style": "architectural",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "readyMs": 9676,
+      "decodedResourceBytes": 11982192,
+      "horizontalOverflow": false,
+      "mapSourceFileBytes": 86761
+    },
+    {
+      "style": "editorial",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "readyMs": 2497,
+      "decodedResourceBytes": 11982192,
+      "horizontalOverflow": false,
+      "mapSourceFileBytes": 86761
+    },
+    {
+      "style": "relief",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "readyMs": 2858,
+      "decodedResourceBytes": 11982192,
+      "horizontalOverflow": false,
+      "mapSourceFileBytes": 86761
+    },
+    {
+      "style": "architectural",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "readyMs": 3700,
+      "decodedResourceBytes": 11982192,
+      "horizontalOverflow": false,
+      "mapSourceFileBytes": 86761
+    },
+    {
+      "style": "editorial",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "readyMs": 5354,
+      "decodedResourceBytes": 11982192,
+      "horizontalOverflow": false,
+      "mapSourceFileBytes": 86761
+    },
+    {
+      "style": "relief",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "readyMs": 4279,
+      "decodedResourceBytes": 11982192,
+      "horizontalOverflow": false,
+      "mapSourceFileBytes": 86761
+    }
+  ]
+}

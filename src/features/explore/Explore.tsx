@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { SlidersHorizontal, X, Search, ArrowUpDown } from 'lucide-react'
 import * as Dialog from '@radix-ui/react-dialog'
@@ -8,9 +8,10 @@ import { categories } from '../../demo/store'
 import { GeographicMap } from './GeographicMap'
 import { useGeolocation } from '../../geo/location'
 import { distance } from '../../geo/geometry'
+import { previewStyles } from '../../geo/map-styles'
 
-export function Explore({ list = false }: { list?: boolean }) {
-  const { treasures, now, mode, campusName, guest } = useDemo()
+export function Explore({ list = false, accessNotice }: { list?: boolean; accessNotice?: ReactNode }) {
+  const { treasures, now, mode, campusName, guest, proximityChecked } = useDemo()
   const [params, setParams] = useSearchParams()
   const [selectedId, select] = useState<string | null>(null)
   const [closed, setClosed] = useState(false)
@@ -30,14 +31,21 @@ export function Explore({ list = false }: { list?: boolean }) {
   const suffix = params.toString() ? '?' + params.toString() : ''
   return <main className="explore">
     <div className="explore-toolbar">
-      <div className="campus-label"><strong>{campusName}</strong><small>{mode === 'demo' ? 'Vaddeswaram · Provisional' : guest ? 'Proximity checked' : 'Verified campus'}</small></div>
+      <div className="campus-label"><strong>{campusName}</strong><small>{mode === 'demo' ? 'Vaddeswaram · Provisional' : guest ? proximityChecked ? 'Proximity checked' : 'Access pending' : 'Verified campus'}</small></div>
       <Overlay title="Filter treasures" sheet trigger={<Button variant="secondary"><SlidersHorizontal size={16} /> Filter</Button>}>
         <div className="chips">{['All', ...categories].map(c => <Button key={c} variant={category === c ? 'primary' : 'secondary'} onClick={() => change('category', c)}>{c}</Button>)}</div>
         <label className="field">Search<input value={query} onChange={e => change('q', e.target.value)} placeholder="Title or category" /></label>
         <Dialog.Close asChild><Link className="button button-primary" to={'/explore/list' + suffix}>View results</Link></Dialog.Close>
       </Overlay>
       <div className="segmented"><Link className={!list ? 'chosen' : ''} to={'/explore' + suffix}>Map</Link><Link className={list ? 'chosen' : ''} to={'/explore/list' + suffix}>List</Link></div>
+      {import.meta.env.DEV && !list && <label className="map-preview">Map preview
+        <select value={params.get('mapStyle') ?? 'standard'} onChange={e => change('mapStyle', e.target.value === 'standard' ? '' : e.target.value)}>
+          <option value="standard">Current 2D</option>
+          {previewStyles.map(s => <option key={s} value={s}>{s === 'architectural' ? 'A · Architectural Campus' :
+            s === 'editorial' ? 'B · Editorial Cartography' : 'C · Subtle 2.5D'}</option>)}
+        </select></label>}
     </div>
+    {accessNotice}
     {list ? <div className="list-view">
       <div className="list-tools"><label className="search-field"><Search size={18} /><input aria-label="Search treasures" placeholder="Search artworks or mediums..." value={query} onChange={e => change('q', e.target.value)} /></label>
         <label className="sort-control"><ArrowUpDown size={16} /><select aria-label="Sort treasures" value={sort} onChange={e => change('sort', e.target.value)}><option value="nearest">Nearest</option><option value="title">Title</option></select></label></div>

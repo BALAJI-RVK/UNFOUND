@@ -1,0 +1,145 @@
+{
+  "environment": "Local Vite, Chromium SwiftShader, cold contexts; 4x CPU is emulation. Map idle measured from navigation.",
+  "results": [
+    {
+      "revision": "94f1c94",
+      "width": 390,
+      "cpuRate": 1,
+      "repeat": 1,
+      "assetBytes": 69994,
+      "readyMs": 54161,
+      "mainThreadDecodedBytes": 11872088,
+      "horizontalOverflow": false
+    },
+    {
+      "revision": "94f1c94",
+      "width": 390,
+      "cpuRate": 1,
+      "repeat": 2,
+      "assetBytes": 69994,
+      "readyMs": 1288,
+      "mainThreadDecodedBytes": 11872088,
+      "horizontalOverflow": false
+    },
+    {
+      "revision": "94f1c94",
+      "width": 390,
+      "cpuRate": 1,
+      "repeat": 3,
+      "assetBytes": 69994,
+      "readyMs": 1221,
+      "mainThreadDecodedBytes": 11872088,
+      "horizontalOverflow": false
+    },
+    {
+      "revision": "94f1c94",
+      "width": 1440,
+      "cpuRate": 1,
+      "repeat": 1,
+      "assetBytes": 69994,
+      "readyMs": 1357,
+      "mainThreadDecodedBytes": 11872088,
+      "horizontalOverflow": false
+    },
+    {
+      "revision": "94f1c94",
+      "width": 1440,
+      "cpuRate": 1,
+      "repeat": 2,
+      "assetBytes": 69994,
+      "readyMs": 1361,
+      "mainThreadDecodedBytes": 11872088,
+      "horizontalOverflow": false
+    },
+    {
+      "revision": "94f1c94",
+      "width": 1440,
+      "cpuRate": 1,
+      "repeat": 3,
+      "assetBytes": 69994,
+      "readyMs": 1303,
+      "mainThreadDecodedBytes": 11872088,
+      "horizontalOverflow": false
+    },
+    {
+      "revision": "94f1c94",
+      "width": 390,
+      "cpuRate": 4,
+      "repeat": 1,
+      "assetBytes": 69994,
+      "readyMs": 4261,
+      "mainThreadDecodedBytes": 11872088,
+      "horizontalOverflow": false
+    },
+    {
+      "revision": "phase-5a4",
+      "width": 390,
+      "cpuRate": 1,
+      "repeat": 1,
+      "assetBytes": 86761,
+      "readyMs": 18320,
+      "mainThreadDecodedBytes": 11982148,
+      "horizontalOverflow": false
+    },
+    {
+      "revision": "phase-5a4",
+      "width": 390,
+      "cpuRate": 1,
+      "repeat": 2,
+      "assetBytes": 86761,
+      "readyMs": 2931,
+      "mainThreadDecodedBytes": 11982148,
+      "horizontalOverflow": false
+    },
+    {
+      "revision": "phase-5a4",
+      "width": 390,
+      "cpuRate": 1,
+      "repeat": 3,
+      "assetBytes": 86761,
+      "readyMs": 2686,
+      "mainThreadDecodedBytes": 11982148,
+      "horizontalOverflow": false
+    },
+    {
+      "revision": "phase-5a4",
+      "width": 1440,
+      "cpuRate": 1,
+      "repeat": 1,
+      "assetBytes": 86761,
+      "readyMs": 5073,
+      "mainThreadDecodedBytes": 11982148,
+      "horizontalOverflow": false
+    },
+    {
+      "revision": "phase-5a4",
+      "width": 1440,
+      "cpuRate": 1,
+      "repeat": 2,
+      "assetBytes": 86761,
+      "readyMs": 4814,
+      "mainThreadDecodedBytes": 11982148,
+      "horizontalOverflow": false
+    },
+    {
+      "revision": "phase-5a4",
+      "width": 1440,
+      "cpuRate": 1,
+      "repeat": 3,
+      "assetBytes": 86761,
+      "readyMs": 4183,
+      "mainThreadDecodedBytes": 11982148,
+      "horizontalOverflow": false
+    },
+    {
+      "revision": "phase-5a4",
+      "width": 390,
+      "cpuRate": 4,
+      "repeat": 1,
+      "assetBytes": 86761,
+      "readyMs": 5022,
+      "mainThreadDecodedBytes": 11982148,
+      "horizontalOverflow": false
+    }
+  ]
+}

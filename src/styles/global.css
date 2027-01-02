@@ -98,9 +98,6 @@ small { font-size: 12px; line-height: 16px; color: var(--muted); }
 .selected-card h2 { margin-bottom: 4px; }
 .selected-card p { font-size: 13px; line-height: 19px; color: var(--muted); }
 .detail-link { margin-top: 12px; width: 100%; }
-@media (max-width: 899px) {
-  .detail-link { display: none; }
-}
 .other-zones { padding: 16px; border-top: 1px solid var(--line); display: none; }
 .zone-card, .list-card, .photo-preview { display: flex; align-items: center; gap: 12px; }
 .zone-card, .list-card { width: 100%; text-align: left; border: 1px solid var(--line); border-radius: 6px; background: var(--low); }
@@ -177,8 +174,8 @@ input[type=checkbox], input[type=range] { accent-color: var(--accent); }
   .header-campus span { color: var(--muted); font-weight: 400; }
   .desktop-hide { display: inline-flex !important; position: absolute; top: 10px; right: 24px; }
   .mobile-count, .mobile-nav { display: none; }
-  .explore-toolbar { position: absolute; z-index: 2; top: 11px; right: 124px; padding: 0; border: 0; background: transparent; min-height: 0; }
-  .explore-toolbar .campus-label, .explore-toolbar .segmented { display: none; }
+  .explore-toolbar { position: relative; padding: 6px 24px; min-height: 55px; }
+  .explore-toolbar .campus-label { margin-right: auto; }
   .explore-toolbar .button { min-height: 44px; }
   .map-layout { flex-direction: row; }
   .discovery-panel { width: 28%; max-width: 420px; min-width: 310px; max-height: none; border-top: 0; border-left: 1px solid var(--line); }
@@ -227,6 +224,7 @@ input[type=checkbox], input[type=range] { accent-color: var(--accent); }
 .geo-status { top: 61px; left: 10px; max-width: min(290px, calc(100% - 62px)); padding: 5px 8px; font-size: 11px; pointer-events: none; }
 .geo-failure { inset: 40% 12px auto; padding: 12px; }
 .geo-locate { position: absolute; right: 10px; bottom: 34px; width: 42px; padding: 0; color: var(--gps); z-index: 3; }
+.geo-enable { position: absolute; right: 10px; bottom: 34px; color: var(--gps); z-index: 3; }
 .geo-controls { right: 10px; bottom: 82px; padding: 10px; display: grid; gap: 4px; z-index: 4; }
 .geo-controls .button { min-height: 36px; justify-content: flex-start; }
 .location-map .geo-controls { top: 8px; right: 48px; bottom: auto; max-height: calc(100% - 16px); overflow: auto; }
@@ -271,3 +269,35 @@ input[type=checkbox], input[type=range] { accent-color: var(--accent); }
   border: 2px solid white;
   pointer-events: none;
 }
+
+/* Cartography controls and compact discovery panel */
+.explore-toolbar { flex-wrap: wrap; }
+.explore-toolbar .segmented { display: inline-flex; }
+.map-preview { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.map-preview select { min-height: 44px; max-width: 185px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--low); color: var(--ink); }
+.location-gate { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px 16px; border-bottom: 1px solid var(--line); flex: none; }
+.location-gate p { font-size: 12px; }
+.location-gate .chips, .location-gate .row-link { margin: 0; }
+.location-gate .row-link { width: auto; min-height: 44px; border: 0; padding: 0 6px; font-size: 12px; }
+.panel-head { justify-content: flex-start; gap: 8px; }
+.panel-head::before { display: none; }
+.panel-head strong, .panel-head small { display: block; font-size: 12px; }
+@media (max-width: 899px) {
+  .panel-head { min-height: 34px; padding: 6px 52px 6px 12px; }
+  .close-panel { width: 44px; height: 34px; }
+  .selected-card { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 2px 10px; padding: 10px 12px; }
+  .selected-card > a:first-child { grid-row: span 3; }
+  .selected-card .hero-art { height: 80px; }
+  .selected-card .card-meta { margin: 0; flex-wrap: wrap; justify-content: flex-start; }
+  .selected-card h2 { font-size: 18px; line-height: 22px; margin: 0; }
+  .selected-card p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .selected-card .detail-link { grid-column: 1 / -1; margin-top: 6px; }
+  .map-preview { width: 100%; justify-content: flex-end; }
+}
+.archive-page { max-width: 1120px; }
+.archive-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 24px; }
+.archive-entry { align-content: start; border: 0; padding: 0 0 20px; gap: 7px; }
+.archive-entry img { aspect-ratio: 4 / 3; border-radius: 4px; }
+.archive-entry h2 { font-size: 24px; line-height: 29px; }
+.archive-entry p { line-height: 1.5; }
+.review-facts { display: grid; gap: 8px; border-block: 1px solid var(--line); padding: 12px 0; }
