@@ -67,6 +67,9 @@ export interface TreasureService {
   reset: () => void
 }
 export function createDemoService(): TreasureService {
+  const requireConnection = () => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('Connect to the network to continue.')
+  }
   let state = initialState()
   const listeners = new Set<() => void>()
   const emit = (next: Snapshot) => { state = next; listeners.forEach(fn => fn()) }
@@ -89,6 +92,7 @@ export function createDemoService(): TreasureService {
     signIn: id => { const a = accounts.find(x => x.id === id); if (!a) throw new Error('Unknown demo account.'); emit({ ...state, account: a }) },
     signOut: () => emit({ ...state, account: null }),
     publish: draft => {
+      requireConnection()
       const a = account(); validate(draft)
       if (state.treasures.filter(t => t.creatorId === a.id && t.status === 'Active').length >= 3) throw new Error('You can have at most three active treasures.')
       const id = crypto.randomUUID()
@@ -107,6 +111,7 @@ export function createDemoService(): TreasureService {
       replace({ ...t, status })
     },
     claim: (id, code, proof) => {
+      requireConnection()
       const a = account(), t = find(id)
       if (t.hidden || t.status !== 'Active' || t.expires <= Date.now() || state.claims.some(c => c.treasureId === id)) throw new Error('This treasure is no longer available.')
       if (t.creatorId === a.id) throw new Error('You cannot claim your own treasure.')

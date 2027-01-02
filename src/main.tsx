@@ -15,6 +15,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { LocationProvider } from './geo/location'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { liveMode } from './app/mode'
+import { PwaStatus } from './pwa/PwaStatus'
 
 const LiveProvider = lazy(() => import('./services/live/LiveProvider').then(m => ({ default: m.LiveProvider })))
 const queryClient = new QueryClient({ defaultOptions: {
@@ -25,7 +26,7 @@ const DataProvider = liveMode ? LiveProvider : DemoProvider
 createRoot(document.getElementById('root')!).render(
   <StrictMode><ErrorBoundary><MotionConfig reducedMotion="user"><QueryClientProvider client={queryClient}>
     <BrowserRouter><Suspense fallback={<main className="content-page" role="status">Loading UNFOUND…</main>}>
-      <LocationProvider demo={!liveMode}><DataProvider><App live={liveMode} /></DataProvider></LocationProvider>
+      <div className="app-frame"><PwaStatus /><LocationProvider demo={!liveMode}><DataProvider><App live={liveMode} /></DataProvider></LocationProvider></div>
     </Suspense></BrowserRouter>
   </QueryClientProvider></MotionConfig></ErrorBoundary></StrictMode>,
 )

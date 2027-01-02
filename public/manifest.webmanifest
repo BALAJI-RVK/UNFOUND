@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "UNFOUND",
+  "short_name": "UNFOUND",
+  "description": "Campus treasure discovery and creative sharing",
+  "start_url": "/explore",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8f8f5",
+  "theme_color": "#f8f8f5",
+  "icons": [
+    { "src": "/icons/unfound-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/unfound-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/unfound-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
