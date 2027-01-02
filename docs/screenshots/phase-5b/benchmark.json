@@ -1,0 +1,1137 @@
+{
+  "environment": "Production Vite builds, demo mode, local gzip server, Chromium SwiftShader. Cold/warm HTTP cache, SW blocked. Slow: 4x CPU, 1.6 Mbps down, 750 Kbps up, 150ms latency. Resource timing excludes worker-only requests.",
+  "results": [
+    {
+      "revision": "9169eaf",
+      "scenario": "mobile",
+      "sample": 1,
+      "cache": "cold",
+      "shellMs": 461,
+      "mapIdleMs": 2543,
+      "transferBytes": 1767972,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "mobile",
+      "sample": 1,
+      "cache": "warm",
+      "shellMs": 252,
+      "mapIdleMs": 1296,
+      "transferBytes": 595,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "mobile",
+      "sample": 2,
+      "cache": "cold",
+      "shellMs": 438,
+      "mapIdleMs": 1519,
+      "transferBytes": 1767972,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "mobile",
+      "sample": 2,
+      "cache": "warm",
+      "shellMs": 346,
+      "mapIdleMs": 1351,
+      "transferBytes": 595,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "mobile",
+      "sample": 3,
+      "cache": "cold",
+      "shellMs": 431,
+      "mapIdleMs": 1534,
+      "transferBytes": 1767972,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "mobile",
+      "sample": 3,
+      "cache": "warm",
+      "shellMs": 331,
+      "mapIdleMs": 1183,
+      "transferBytes": 595,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "mobile",
+      "sample": 4,
+      "cache": "cold",
+      "shellMs": 360,
+      "mapIdleMs": 1393,
+      "transferBytes": 1767972,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "mobile",
+      "sample": 4,
+      "cache": "warm",
+      "shellMs": 262,
+      "mapIdleMs": 1097,
+      "transferBytes": 595,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "mobile",
+      "sample": 5,
+      "cache": "cold",
+      "shellMs": 396,
+      "mapIdleMs": 1551,
+      "transferBytes": 1767972,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "mobile",
+      "sample": 5,
+      "cache": "warm",
+      "shellMs": 275,
+      "mapIdleMs": 1239,
+      "transferBytes": 595,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "desktop",
+      "sample": 1,
+      "cache": "cold",
+      "shellMs": 523,
+      "mapIdleMs": 2877,
+      "transferBytes": 1767972,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "desktop",
+      "sample": 1,
+      "cache": "warm",
+      "shellMs": 460,
+      "mapIdleMs": 2736,
+      "transferBytes": 595,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "desktop",
+      "sample": 2,
+      "cache": "cold",
+      "shellMs": 570,
+      "mapIdleMs": 2710,
+      "transferBytes": 1767972,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "desktop",
+      "sample": 2,
+      "cache": "warm",
+      "shellMs": 445,
+      "mapIdleMs": 2660,
+      "transferBytes": 595,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "desktop",
+      "sample": 3,
+      "cache": "cold",
+      "shellMs": 649,
+      "mapIdleMs": 3262,
+      "transferBytes": 1767972,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "desktop",
+      "sample": 3,
+      "cache": "warm",
+      "shellMs": 424,
+      "mapIdleMs": 1868,
+      "transferBytes": 595,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "desktop",
+      "sample": 4,
+      "cache": "cold",
+      "shellMs": 626,
+      "mapIdleMs": 2583,
+      "transferBytes": 1767972,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "desktop",
+      "sample": 4,
+      "cache": "warm",
+      "shellMs": 415,
+      "mapIdleMs": 1884,
+      "transferBytes": 595,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "desktop",
+      "sample": 5,
+      "cache": "cold",
+      "shellMs": 470,
+      "mapIdleMs": 3183,
+      "transferBytes": 1767972,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "desktop",
+      "sample": 5,
+      "cache": "warm",
+      "shellMs": 378,
+      "mapIdleMs": 2009,
+      "transferBytes": 595,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "mobile-slow",
+      "sample": 1,
+      "cache": "cold",
+      "shellMs": 1678,
+      "mapIdleMs": 11337,
+      "transferBytes": 1767972,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "mobile-slow",
+      "sample": 1,
+      "cache": "warm",
+      "shellMs": 900,
+      "mapIdleMs": 1535,
+      "transferBytes": 595,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "mobile-slow",
+      "sample": 2,
+      "cache": "cold",
+      "shellMs": 2351,
+      "mapIdleMs": 11909,
+      "transferBytes": 1767972,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "mobile-slow",
+      "sample": 2,
+      "cache": "warm",
+      "shellMs": 1055,
+      "mapIdleMs": 2152,
+      "transferBytes": 595,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "mobile-slow",
+      "sample": 3,
+      "cache": "cold",
+      "shellMs": 1641,
+      "mapIdleMs": 11261,
+      "transferBytes": 1767972,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "mobile-slow",
+      "sample": 3,
+      "cache": "warm",
+      "shellMs": 896,
+      "mapIdleMs": 1894,
+      "transferBytes": 595,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "mobile-slow",
+      "sample": 4,
+      "cache": "cold",
+      "shellMs": 1999,
+      "mapIdleMs": 11448,
+      "transferBytes": 1767972,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "mobile-slow",
+      "sample": 4,
+      "cache": "warm",
+      "shellMs": 562,
+      "mapIdleMs": 1976,
+      "transferBytes": 595,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "mobile-slow",
+      "sample": 5,
+      "cache": "cold",
+      "shellMs": 1610,
+      "mapIdleMs": 11264,
+      "transferBytes": 1767972,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "mobile-slow",
+      "sample": 5,
+      "cache": "warm",
+      "shellMs": 670,
+      "mapIdleMs": 1711,
+      "transferBytes": 595,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "desktop-slow",
+      "sample": 1,
+      "cache": "cold",
+      "shellMs": 2080,
+      "mapIdleMs": 12260,
+      "transferBytes": 1767972,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "desktop-slow",
+      "sample": 1,
+      "cache": "warm",
+      "shellMs": 953,
+      "mapIdleMs": 2264,
+      "transferBytes": 595,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "desktop-slow",
+      "sample": 2,
+      "cache": "cold",
+      "shellMs": 1815,
+      "mapIdleMs": 11869,
+      "transferBytes": 1767972,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "desktop-slow",
+      "sample": 2,
+      "cache": "warm",
+      "shellMs": 903,
+      "mapIdleMs": 2762,
+      "transferBytes": 595,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "desktop-slow",
+      "sample": 3,
+      "cache": "cold",
+      "shellMs": 1827,
+      "mapIdleMs": 12290,
+      "transferBytes": 1767972,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "desktop-slow",
+      "sample": 3,
+      "cache": "warm",
+      "shellMs": 1070,
+      "mapIdleMs": 2832,
+      "transferBytes": 595,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "desktop-slow",
+      "sample": 4,
+      "cache": "cold",
+      "shellMs": 2111,
+      "mapIdleMs": 12548,
+      "transferBytes": 1767972,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "desktop-slow",
+      "sample": 4,
+      "cache": "warm",
+      "shellMs": 1088,
+      "mapIdleMs": 2215,
+      "transferBytes": 595,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "desktop-slow",
+      "sample": 5,
+      "cache": "cold",
+      "shellMs": 2057,
+      "mapIdleMs": 12074,
+      "transferBytes": 1767972,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "9169eaf",
+      "scenario": "desktop-slow",
+      "sample": 5,
+      "cache": "warm",
+      "shellMs": 1131,
+      "mapIdleMs": 2961,
+      "transferBytes": 595,
+      "encodedBytes": 1761372,
+      "decodedBytes": 3242911,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "mobile",
+      "sample": 1,
+      "cache": "cold",
+      "shellMs": 378,
+      "mapIdleMs": 1843,
+      "transferBytes": 1770242,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "mobile",
+      "sample": 1,
+      "cache": "warm",
+      "shellMs": 333,
+      "mapIdleMs": 1761,
+      "transferBytes": 654,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "mobile",
+      "sample": 2,
+      "cache": "cold",
+      "shellMs": 441,
+      "mapIdleMs": 1511,
+      "transferBytes": 1770242,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "mobile",
+      "sample": 2,
+      "cache": "warm",
+      "shellMs": 428,
+      "mapIdleMs": 1872,
+      "transferBytes": 654,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "mobile",
+      "sample": 3,
+      "cache": "cold",
+      "shellMs": 505,
+      "mapIdleMs": 1641,
+      "transferBytes": 1770242,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "mobile",
+      "sample": 3,
+      "cache": "warm",
+      "shellMs": 241,
+      "mapIdleMs": 1092,
+      "transferBytes": 654,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "mobile",
+      "sample": 4,
+      "cache": "cold",
+      "shellMs": 221,
+      "mapIdleMs": 1097,
+      "transferBytes": 1770242,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "mobile",
+      "sample": 4,
+      "cache": "warm",
+      "shellMs": 133,
+      "mapIdleMs": 964,
+      "transferBytes": 654,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "mobile",
+      "sample": 5,
+      "cache": "cold",
+      "shellMs": 221,
+      "mapIdleMs": 1072,
+      "transferBytes": 1770242,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "mobile",
+      "sample": 5,
+      "cache": "warm",
+      "shellMs": 247,
+      "mapIdleMs": 1805,
+      "transferBytes": 654,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "desktop",
+      "sample": 1,
+      "cache": "cold",
+      "shellMs": 465,
+      "mapIdleMs": 4128,
+      "transferBytes": 1770242,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "desktop",
+      "sample": 1,
+      "cache": "warm",
+      "shellMs": 400,
+      "mapIdleMs": 2632,
+      "transferBytes": 654,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "desktop",
+      "sample": 2,
+      "cache": "cold",
+      "shellMs": 578,
+      "mapIdleMs": 4897,
+      "transferBytes": 1770242,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "desktop",
+      "sample": 2,
+      "cache": "warm",
+      "shellMs": 430,
+      "mapIdleMs": 2453,
+      "transferBytes": 654,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "desktop",
+      "sample": 3,
+      "cache": "cold",
+      "shellMs": 559,
+      "mapIdleMs": 3565,
+      "transferBytes": 1770242,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "desktop",
+      "sample": 3,
+      "cache": "warm",
+      "shellMs": 414,
+      "mapIdleMs": 2674,
+      "transferBytes": 654,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "desktop",
+      "sample": 4,
+      "cache": "cold",
+      "shellMs": 550,
+      "mapIdleMs": 3367,
+      "transferBytes": 1770242,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "desktop",
+      "sample": 4,
+      "cache": "warm",
+      "shellMs": 486,
+      "mapIdleMs": 2089,
+      "transferBytes": 654,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "desktop",
+      "sample": 5,
+      "cache": "cold",
+      "shellMs": 532,
+      "mapIdleMs": 3886,
+      "transferBytes": 1770242,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "desktop",
+      "sample": 5,
+      "cache": "warm",
+      "shellMs": 573,
+      "mapIdleMs": 3309,
+      "transferBytes": 654,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "mobile-slow",
+      "sample": 1,
+      "cache": "cold",
+      "shellMs": 1987,
+      "mapIdleMs": 11788,
+      "transferBytes": 1770242,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "mobile-slow",
+      "sample": 1,
+      "cache": "warm",
+      "shellMs": 817,
+      "mapIdleMs": 2570,
+      "transferBytes": 654,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "mobile-slow",
+      "sample": 2,
+      "cache": "cold",
+      "shellMs": 2215,
+      "mapIdleMs": 12082,
+      "transferBytes": 1770242,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "mobile-slow",
+      "sample": 2,
+      "cache": "warm",
+      "shellMs": 1113,
+      "mapIdleMs": 2913,
+      "transferBytes": 654,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "mobile-slow",
+      "sample": 3,
+      "cache": "cold",
+      "shellMs": 2004,
+      "mapIdleMs": 11862,
+      "transferBytes": 1770242,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "mobile-slow",
+      "sample": 3,
+      "cache": "warm",
+      "shellMs": 1547,
+      "mapIdleMs": 2659,
+      "transferBytes": 654,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "mobile-slow",
+      "sample": 4,
+      "cache": "cold",
+      "shellMs": 1870,
+      "mapIdleMs": 11059,
+      "transferBytes": 1770242,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "mobile-slow",
+      "sample": 4,
+      "cache": "warm",
+      "shellMs": 538,
+      "mapIdleMs": 2398,
+      "transferBytes": 654,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "mobile-slow",
+      "sample": 5,
+      "cache": "cold",
+      "shellMs": 1834,
+      "mapIdleMs": 11906,
+      "transferBytes": 1770242,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "mobile-slow",
+      "sample": 5,
+      "cache": "warm",
+      "shellMs": 698,
+      "mapIdleMs": 1706,
+      "transferBytes": 654,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "desktop-slow",
+      "sample": 1,
+      "cache": "cold",
+      "shellMs": 1953,
+      "mapIdleMs": 12127,
+      "transferBytes": 1770242,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "desktop-slow",
+      "sample": 1,
+      "cache": "warm",
+      "shellMs": 929,
+      "mapIdleMs": 3385,
+      "transferBytes": 654,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "desktop-slow",
+      "sample": 2,
+      "cache": "cold",
+      "shellMs": 1897,
+      "mapIdleMs": 12568,
+      "transferBytes": 1770242,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "desktop-slow",
+      "sample": 2,
+      "cache": "warm",
+      "shellMs": 836,
+      "mapIdleMs": 3377,
+      "transferBytes": 654,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "desktop-slow",
+      "sample": 3,
+      "cache": "cold",
+      "shellMs": 2501,
+      "mapIdleMs": 13286,
+      "transferBytes": 1770242,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "desktop-slow",
+      "sample": 3,
+      "cache": "warm",
+      "shellMs": 1310,
+      "mapIdleMs": 3263,
+      "transferBytes": 654,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "desktop-slow",
+      "sample": 4,
+      "cache": "cold",
+      "shellMs": 2559,
+      "mapIdleMs": 12567,
+      "transferBytes": 1770242,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "desktop-slow",
+      "sample": 4,
+      "cache": "warm",
+      "shellMs": 1558,
+      "mapIdleMs": 3300,
+      "transferBytes": 654,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "desktop-slow",
+      "sample": 5,
+      "cache": "cold",
+      "shellMs": 2600,
+      "mapIdleMs": 12868,
+      "transferBytes": 1770242,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    },
+    {
+      "revision": "phase-5b",
+      "scenario": "desktop-slow",
+      "sample": 5,
+      "cache": "warm",
+      "shellMs": 1195,
+      "mapIdleMs": 3224,
+      "transferBytes": 654,
+      "encodedBytes": 1763642,
+      "decodedBytes": 3250413,
+      "overflow": false
+    }
+  ],
+  "profiles": [
+    {
+      "revision": "9169eaf",
+      "selfMs": [
+        {
+          "frame": "(idle) · (runtime)",
+          "ms": 1254
+        },
+        {
+          "frame": "(program) · (runtime)",
+          "ms": 397
+        },
+        {
+          "frame": "(garbage collector) · (runtime)",
+          "ms": 103
+        },
+        {
+          "frame": "getRenderableIds · MapRenderer-CJFLYmYa.js",
+          "ms": 98
+        },
+        {
+          "frame": "_e · MapRenderer-CJFLYmYa.js",
+          "ms": 89
+        },
+        {
+          "frame": "lz · MapRenderer-CJFLYmYa.js",
+          "ms": 80
+        },
+        {
+          "frame": "O · MapRenderer-CJFLYmYa.js",
+          "ms": 79
+        },
+        {
+          "frame": "gR · MapRenderer-CJFLYmYa.js",
+          "ms": 68
+        },
+        {
+          "frame": "Ch · MapRenderer-CJFLYmYa.js",
+          "ms": 67
+        },
+        {
+          "frame": "Wp · MapRenderer-CJFLYmYa.js",
+          "ms": 66
+        },
+        {
+          "frame": "upload · MapRenderer-CJFLYmYa.js",
+          "ms": 64
+        },
+        {
+          "frame": "(anonymous) · MapRenderer-CJFLYmYa.js",
+          "ms": 56
+        },
+        {
+          "frame": "set · MapRenderer-CJFLYmYa.js",
+          "ms": 50
+        },
+        {
+          "frame": "draw · MapRenderer-CJFLYmYa.js",
+          "ms": 50
+        },
+        {
+          "frame": "update · MapRenderer-CJFLYmYa.js",
+          "ms": 44
+        },
+        {
+          "frame": "query · (runtime)",
+          "ms": 25
+        },
+        {
+          "frame": "na · MapRenderer-CJFLYmYa.js",
+          "ms": 20
+        },
+        {
+          "frame": "parseEvaluationResultValue · (runtime)",
+          "ms": 19
+        },
+        {
+          "frame": "(anonymous) · index-BHplKL4j.js",
+          "ms": 18
+        },
+        {
+          "frame": "Et · index-BHplKL4j.js",
+          "ms": 16
+        }
+      ]
+    },
+    {
+      "revision": "phase-5b",
+      "selfMs": [
+        {
+          "frame": "(idle) · (runtime)",
+          "ms": 2311
+        },
+        {
+          "frame": "(program) · (runtime)",
+          "ms": 583
+        },
+        {
+          "frame": "(garbage collector) · (runtime)",
+          "ms": 89
+        },
+        {
+          "frame": "qd · index-naGpDyTm.js",
+          "ms": 77
+        },
+        {
+          "frame": "update · MapRenderer-BMcjw59b.js",
+          "ms": 70
+        },
+        {
+          "frame": "setColorMode · MapRenderer-BMcjw59b.js",
+          "ms": 58
+        },
+        {
+          "frame": "upload · MapRenderer-BMcjw59b.js",
+          "ms": 56
+        },
+        {
+          "frame": "xa · MapRenderer-BMcjw59b.js",
+          "ms": 54
+        },
+        {
+          "frame": "draw · MapRenderer-BMcjw59b.js",
+          "ms": 37
+        },
+        {
+          "frame": "(anonymous) · MapRenderer-BMcjw59b.js",
+          "ms": 35
+        },
+        {
+          "frame": "Ik · MapRenderer-BMcjw59b.js",
+          "ms": 31
+        },
+        {
+          "frame": "Wa · MapRenderer-BMcjw59b.js",
+          "ms": 30
+        },
+        {
+          "frame": "query · (runtime)",
+          "ms": 29
+        },
+        {
+          "frame": "(anonymous) · (runtime)",
+          "ms": 27
+        },
+        {
+          "frame": "ae · MapRenderer-BMcjw59b.js",
+          "ms": 20
+        },
+        {
+          "frame": "get context · MapRenderer-BMcjw59b.js",
+          "ms": 19
+        },
+        {
+          "frame": "(anonymous) · index-naGpDyTm.js",
+          "ms": 19
+        },
+        {
+          "frame": "_getRasterizedGlyph · MapRenderer-BMcjw59b.js",
+          "ms": 16
+        },
+        {
+          "frame": "get renderedState · MapRenderer-BMcjw59b.js",
+          "ms": 14
+        },
+        {
+          "frame": "hz · MapRenderer-BMcjw59b.js",
+          "ms": 14
+        }
+      ]
+    }
+  ]
+}

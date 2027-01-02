@@ -1,0 +1,102 @@
+[
+  {
+    "sample": 1,
+    "revision": "baseline",
+    "idleMs": 6077,
+    "remainingMarkerDecodeMs": 2,
+    "resources": 21,
+    "duplicates": [],
+    "mapDataMs": null,
+    "decodedBytes": 3242456
+  },
+  {
+    "sample": 1,
+    "revision": "current",
+    "idleMs": 4302,
+    "remainingMarkerDecodeMs": 1,
+    "resources": 21,
+    "duplicates": [],
+    "mapDataMs": null,
+    "decodedBytes": 3249438
+  },
+  {
+    "sample": 2,
+    "revision": "current",
+    "idleMs": 3241,
+    "remainingMarkerDecodeMs": 1,
+    "resources": 21,
+    "duplicates": [],
+    "mapDataMs": null,
+    "decodedBytes": 3249438
+  },
+  {
+    "sample": 2,
+    "revision": "baseline",
+    "idleMs": 3984,
+    "remainingMarkerDecodeMs": 2,
+    "resources": 21,
+    "duplicates": [],
+    "mapDataMs": null,
+    "decodedBytes": 3242456
+  },
+  {
+    "sample": 3,
+    "revision": "baseline",
+    "idleMs": 3049,
+    "remainingMarkerDecodeMs": 1,
+    "resources": 21,
+    "duplicates": [],
+    "mapDataMs": null,
+    "decodedBytes": 3242456
+  },
+  {
+    "sample": 3,
+    "revision": "current",
+    "idleMs": 3850,
+    "remainingMarkerDecodeMs": 1,
+    "resources": 21,
+    "duplicates": [],
+    "mapDataMs": null,
+    "decodedBytes": 3249438
+  },
+  {
+    "sample": 4,
+    "revision": "current",
+    "idleMs": 2643,
+    "remainingMarkerDecodeMs": 1,
+    "resources": 21,
+    "duplicates": [],
+    "mapDataMs": null,
+    "decodedBytes": 3249438
+  },
+  {
+    "sample": 4,
+    "revision": "baseline",
+    "idleMs": 4278,
+    "remainingMarkerDecodeMs": 1,
+    "resources": 21,
+    "duplicates": [],
+    "mapDataMs": null,
+    "decodedBytes": 3242456
+  },
+  {
+    "sample": 5,
+    "revision": "baseline",
+    "idleMs": 3294,
+    "remainingMarkerDecodeMs": 1,
+    "resources": 21,
+    "duplicates": [],
+    "mapDataMs": null,
+    "decodedBytes": 3242456
+  },
+  {
+    "sample": 5,
+    "revision": "current",
+    "idleMs": 3753,
+    "remainingMarkerDecodeMs": 13,
+    "resources": 21,
+    "duplicates": [],
+    "mapDataMs": null,
+    "decodedBytes": 3249438
+  }
+]
