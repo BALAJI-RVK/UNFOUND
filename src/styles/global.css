@@ -364,3 +364,4 @@ input[type=checkbox], input[type=range] { accent-color: var(--accent); }
   .install-banner small { display: none; }
   .install-banner .button { padding: 0 8px; font-size: 12px; }
 }
+.lab-notice { padding: 6px 16px; text-align: center; background: var(--low); color: var(--ink); border-bottom: 1px solid var(--line); font-size: .8rem; font-weight: 600; }

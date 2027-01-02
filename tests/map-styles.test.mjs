@@ -25,3 +25,12 @@ test('optional relief uses only source heights and preserves camera center and z
   assert.equal(layers.size, 0)
   assert.deepEqual(camera[1], { pitch: 0, duration: 0 })
 })
+
+test('owner lab uses synthetic data without campus tiles or attribution', () => {
+  const style = mapStyle('editorial', true)
+  assert.equal(style.sources.osm.data.type, 'FeatureCollection')
+  assert.equal(style.sources.osm.attribution, undefined)
+  assert.equal(style.sources.overlay.data.features.length, 0)
+  assert.ok(style.sources.osm.data.features.every(f => !('height_m' in f.properties)))
+  assert.equal(mapStyle('editorial').sources.osm.data, '/maps/klu-osm.geojson')
+})

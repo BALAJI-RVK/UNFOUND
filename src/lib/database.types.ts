@@ -418,6 +418,11 @@ export type Database = {
         Args: { p_campus: string; p_request: string; p_status: string; p_source: string; p_attested: boolean }
         Returns: undefined
       }
+      enter_owner_lab: { Args: Record<PropertyKey, never>; Returns: string }
+      set_owner_lab_participant: { Args: { p_email: string; p_enabled: boolean }; Returns: undefined }
+      prepare_owner_lab_cleanup: { Args: { p_treasure: string }; Returns: string[] }
+      owner_lab_cleanup_objects: { Args: { p_ids: string[] }; Returns: Json[] }
+      owner_lab_inventory: { Args: { p_offset?: number }; Returns: Json[] }
       my_creator_access: { Args: { p_campus: string }; Returns: string }
       request_creator_access: { Args: { p_campus: string; p_student: string }; Returns: string }
       admin_create_invitation: {

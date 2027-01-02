@@ -8,6 +8,8 @@ import { getSupabaseClient } from '../../lib/supabase'
 import { createBackendServices } from '../backend'
 import { accessSchema, cardToTreasure, parseCards, statsSchema, type LocationNames } from './models'
 import { GuestExperience } from '../../features/live/GuestExperience'
+import { useGeolocation } from '../../geo/location'
+import { ownerLabId } from '../../geo/owner-lab'
 
 type Backend = ReturnType<typeof createBackendServices>
 type Campus = { id: string; name: string; university_name: string }
@@ -47,6 +49,7 @@ function ConnectedProvider({ backend, children }: {
   backend: Backend; children: ReactNode
 }) {
   const queryClient = useQueryClient(), { pathname, search } = useLocation()
+  const { setPaused } = useGeolocation()
   const [session, setSession] = useState<Session | null>(null), [ready, setReady] = useState(false)
   const identity = useRef<string | null>(null)
   const previouslyMember = useRef(false)
@@ -81,10 +84,15 @@ function ConnectedProvider({ backend, children }: {
   const profile = useQuery({ queryKey: key('profile'), queryFn: backend.profile.get, enabled: !!uid })
   const memberships = useQuery({ queryKey: key('memberships'), queryFn: backend.memberships.mine, enabled: !!uid })
   const campuses = useQuery({ queryKey: key('campuses'), queryFn: backend.memberships.campuses, enabled: !!uid })
-  const membership = memberships.data?.find(m => m.user_id === uid && m.status === 'verified' &&
+  const validMemberships = memberships.data?.filter(m => m.user_id === uid && m.status === 'verified' &&
     (!m.expires_at || Date.parse(m.expires_at) > now))
+  const membership = validMemberships?.find(m => m.campus_id !== ownerLabId) ?? validMemberships?.[0]
   const campusId = choice && choice.user === uid ? choice.id : membership?.campus_id ?? memberships.data?.[0]?.campus_id
   const campus = campuses.data?.find(c => c.id === campusId)
+  useEffect(() => {
+    setPaused(campusId === ownerLabId)
+    return () => setPaused(false)
+  }, [campusId, setPaused])
   const access = useQuery({
     queryKey: key('access', campusId), enabled: !!uid && !!campusId,
     queryFn: async () => accessSchema.parse(await backend.memberships.access(campusId!)),
@@ -188,7 +196,7 @@ function ConnectedProvider({ backend, children }: {
   }
   return <LiveContext.Provider value={live}>
     <ViewProvider value={{ ...empty, ...snapshot, service: disabledService, now, mode: 'live',
-      campusName: campus?.name ?? 'Campus', canPublish: live.canPublish }}>
+      campusName: campus?.name ?? 'Campus', canPublish: live.canPublish, ownerLab: campusId === ownerLabId }}>
       {!online && !publicRoute && <div className="offline-notice" role="status">Offline. Changes require a connection.</div>}
       {content}
     </ViewProvider>

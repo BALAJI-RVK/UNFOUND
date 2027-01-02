@@ -3,7 +3,7 @@ import { createDemoService, type Snapshot, type TreasureService } from './store'
 
 type ViewData = Snapshot & {
   service: TreasureService; now: number; mode: 'demo' | 'live'
-  campusName: string; canPublish: boolean; guest?: boolean; proximityChecked?: boolean
+  campusName: string; canPublish: boolean; guest?: boolean; proximityChecked?: boolean; ownerLab?: boolean
 }
 const Context = createContext<ViewData | null>(null)
 export function ViewProvider({ value, children }: { value: ViewData; children: ReactNode }) {

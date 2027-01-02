@@ -1,4 +1,5 @@
 import type { StyleSpecification } from 'maplibre-gl'
+import { ownerLabMap } from './owner-lab.ts'
 
 export type MapStyle = 'architectural' | 'editorial'
 export function previewStyle(value: string | null, development: boolean): MapStyle {
@@ -8,16 +9,16 @@ const palettes = {
   architectural: ['#f2eee4','#d7e1ca','#d3e0e5','#e4d9c6','#a39884','#fffaf0','#c6bca9','#39362f'],
   editorial: ['#f5f3eb','#dce4d4','#d2dfe8','#e6e3d9','#69695f','#fffdf5','#9a988d','#262923'],
 } as const
-export function mapStyle(style: MapStyle): StyleSpecification {
+export function mapStyle(style: MapStyle, ownerLab = false): StyleSpecification {
   const [ground, green, water, building, outline, road, edge, ink] = palettes[style]
   const empty = { type: 'FeatureCollection' as const, features: [] }
   const kind = (value: string): ['==', ['get', 'kind'], string] => ['==', ['get', 'kind'], value]
   return {
     version: 8,
     sources: {
-      osm: { type: 'geojson', data: '/maps/klu-osm.geojson',
+      osm: ownerLab ? { type: 'geojson', data: ownerLabMap } : { type: 'geojson', data: '/maps/klu-osm.geojson',
         attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>' },
-      overlay: { type: 'geojson', data: '/maps/klu-verified-overlay.geojson' },
+      overlay: { type: 'geojson', data: ownerLab ? empty : '/maps/klu-verified-overlay.geojson' },
       zones: { type: 'geojson', data: empty }, halo: { type: 'geojson', data: empty },
       accuracy: { type: 'geojson', data: empty },
     },

@@ -13,6 +13,7 @@ import { AccessForm, ConfirmAction, LiveOnboarding } from './Onboarding'
 import { onboarding } from '../../services/onboarding'
 import { InstallControl } from '../../pwa/PwaStatus'
 import { LocationSettings } from '../../components/LocationSettings'
+import { OwnerLabControls } from './OwnerLabControls'
 
 const credentials = z.object({ email: z.email(), password: z.string().min(8) })
 const passwordSchema = z.string().min(8, 'Use at least 8 characters.')
@@ -177,6 +178,7 @@ export function LiveProfile() {
       <Link className="settings-row" to="/archive"><Archive size={20} /> Archive <ChevronRight size={18} /></Link>
     </section>
     <section className="settings-group"><h2>Preferences</h2><LocationSettings /><InstallControl /></section>
+    <OwnerLabControls />
     {live.admin && <section className="settings-group"><h2>Administration</h2>
       {([['requests', 'Membership requests'], ['invite', 'Creator invitations'], ['students', 'Student management'], ['reports', 'Moderation']] as const).map(([tab, label]) =>
         <Link className="settings-row" key={tab} to={'/moderation?tab=' + tab}><Shield size={20} /> {label} <ChevronRight size={18} /></Link>)}

@@ -7,6 +7,7 @@ export type LocationFix = { position: LngLat; accuracy: number; timestamp: numbe
 type LocationState = {
   mode: 'simulated' | 'device' | 'off'; fix: LocationFix | null; message: string
   startDevice: () => void; simulate: () => void; stop: () => void; enabled: boolean; setEnabled: (enabled: boolean) => void
+  setPaused: (paused: boolean) => void
 }
 const Context = createContext<LocationState | null>(null)
 const demoFix = (): LocationFix => ({ position: [...simulatedPosition], accuracy: 18, timestamp: Date.now() })
@@ -18,6 +19,7 @@ export function LocationProvider({ children, demo = true }: { children: ReactNod
   const [fix, setFix] = useState<LocationFix | null>(() => demo ? demoFix() : null)
   const [message, setMessage] = useState('')
   const [enabled, updateEnabled] = useState(locationPreference)
+  const [paused, setPaused] = useState(false)
   // Reset visible state on navigation while preserving the application subtree.
   if (sessionPath !== pathname) {
     setSessionPath(pathname); setMode(demo ? 'simulated' : 'off'); setFix(demo ? demoFix() : null); setMessage('')
@@ -78,7 +80,7 @@ export function LocationProvider({ children, demo = true }: { children: ReactNod
     let cancelled = false
     const explore = pathname === '/explore' || pathname === '/explore/list' || pathname === '/'
     async function initialize() {
-      if (demo || !enabled || !explore || document.hidden || !window.isSecureContext || !navigator.geolocation) return
+      if (demo || !enabled || paused || !explore || document.hidden || !window.isSecureContext || !navigator.geolocation) return
       try {
         const permission = await navigator.permissions?.query({ name: 'geolocation' })
         if (cancelled || document.hidden) return
@@ -97,8 +99,9 @@ export function LocationProvider({ children, demo = true }: { children: ReactNod
     void initialize()
     document.addEventListener('visibilitychange', onVisibility)
     return () => { cancelled = true; clear(); document.removeEventListener('visibilitychange', onVisibility) }
-  }, [pathname, demo, enabled, clear, startDevice, stop])
-  return <Context.Provider value={{ mode, fix, message, startDevice, simulate, stop, enabled, setEnabled }}>{children}</Context.Provider>
+  }, [pathname, demo, enabled, paused, clear, startDevice, stop])
+  return <Context.Provider value={{ mode: paused ? 'off' : mode, fix: paused ? null : fix, message: paused ? '' : message,
+    startDevice, simulate, stop, enabled, setEnabled, setPaused }}>{children}</Context.Provider>
 }
 export function useGeolocation() {
   const value = useContext(Context)

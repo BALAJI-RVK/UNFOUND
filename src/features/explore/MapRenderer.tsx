@@ -8,6 +8,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { LocateFixed } from 'lucide-react'
 import { Button } from '../../components/ui'
 import { mapBounds, simulatedPosition } from '../../geo/campus'
+import { ownerLabBounds } from '../../geo/owner-lab'
 import { circle, zoneDistance, type LngLat } from '../../geo/geometry'
 import { useGeolocation } from '../../geo/location'
 import type { Treasure } from '../../demo/store'
@@ -31,7 +32,7 @@ function feature(center: LngLat, radius: number, selected = false, id = '') {
   return { type: 'Feature' as const, properties: { selected, id }, geometry: circle(center, radius) }
 }
 export function GeographicMap({ treasures, selected, onSelect, onPlace, placement }: MapProps) {
-  const { mode: appMode } = useDemo()
+  const { mode: appMode, ownerLab } = useDemo()
   const [params] = useSearchParams()
   const style = previewStyle(params.get('mapStyle'), import.meta.env.DEV)
   const container = useRef<HTMLDivElement>(null)
@@ -39,7 +40,7 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
   const placeCallback = useRef(onPlace)
   const selection = useRef({ treasures, onSelect, selected })
   const markerGroups = useRef<{ button: HTMLButtonElement; ids: string[] }[]>([])
-  const initialCenter = useRef(placement?.center ?? selected?.place.center ?? simulatedPosition)
+  const initialCenter = useRef(placement?.center ?? selected?.place.center ?? (ownerLab ? [0, 0] : simulatedPosition))
   const initialPlacement = useRef(Boolean(placement))
   const selectedId = useRef(selected?.id)
   const [loaded, setLoaded] = useState(false), [failed, setFailed] = useState(false)
@@ -47,7 +48,8 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
   const viewRef = useRef(view)
   const ready = loaded
   const location = useGeolocation()
-  const { fix, mode } = location
+  const { mode } = location
+  const fix = ownerLab ? null : location.fix
   useEffect(() => { placeCallback.current = onPlace }, [onPlace])
   useEffect(() => { selection.current = { treasures, onSelect, selected } }, [treasures, onSelect, selected])
   useEffect(() => {
@@ -59,10 +61,10 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
       await document.fonts?.load('12px Inter').catch(() => {})
       if (cancelled || !container.current) return
       try {
-        instance = new maplibregl.Map({ container: container.current, style: mapStyle(style), center: initialCenter.current, pitch: 0,
+        instance = new maplibregl.Map({ container: container.current, style: mapStyle(style, ownerLab), center: initialCenter.current as LngLat, pitch: 0,
           zoom: initialPlacement.current ? (container.current.clientWidth < 600 ? 17 : 17.5) :
             (container.current.clientWidth < 600 ? 16.6 : 17.2),
-          maxBounds: mapBounds,
+          maxBounds: ownerLab ? ownerLabBounds : mapBounds,
           maxZoom: 20, minZoom: 13,
           attributionControl: { compact: false }, dragRotate: false, pitchWithRotate: false })
       } catch { setFailed(true); return }
@@ -91,7 +93,7 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
     }
     void initialize()
     return () => { cancelled = true; observer?.disconnect(); instance?.remove(); map.current = null }
-  }, [style])
+  }, [style, ownerLab])
   useEffect(() => {
     if (!ready || !map.current) return
     const current = map.current
@@ -196,15 +198,15 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
       }}>{v}</button>)}
     </div>
     {viewMessage && <div className="map-view-message" role="status">{viewMessage}</div>}
-    <div className="geo-map-label"><span>{appMode === 'demo' ? 'Provisional campus map' : 'Local map coverage'}</span><small>{mode === 'simulated' ? 'Simulated location' : mode === 'device' ? 'Device location' : 'Location off'}{fix ? ` · ±${Math.round(fix.accuracy)} m` : ''}</small></div>
-    <Button variant="secondary" className="geo-locate" aria-label={fix ? 'Center on my location' : 'Enable location'}
+    <div className="geo-map-label"><span>{ownerLab ? 'Synthetic test map' : appMode === 'demo' ? 'Provisional campus map' : 'Local map coverage'}</span><small>{ownerLab ? 'No device location' : mode === 'simulated' ? 'Simulated location' : mode === 'device' ? 'Device location' : 'Location off'}{fix ? ` · ±${Math.round(fix.accuracy)} m` : ''}</small></div>
+    {!ownerLab && <Button variant="secondary" className="geo-locate" aria-label={fix ? 'Center on my location' : 'Enable location'}
       title={fix ? 'Center on my location' : 'Enable location'} onClick={() => {
         if (fix) map.current?.easeTo({ center: fix.position, duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 400 })
         else if (appMode === 'demo') location.simulate()
         else if (!location.enabled) location.setEnabled(true)
         else location.startDevice()
-      }}><LocateFixed size={19} /></Button>
-    {(location.message || warning || proximity) && <div className="geo-status" role="status">
+      }}><LocateFixed size={19} /></Button>}
+    {!ownerLab && (location.message || warning || proximity) && <div className="geo-status" role="status">
       {location.message || (warning ? 'Location uncertainty exceeds the search radius.' :
         proximity ? `${Math.round(proximity.areaDistance)} m to zone · ${Math.round(proximity.centerDistance)} m to center · ${proximity.status}` : '')}
     </div>}

@@ -10,10 +10,11 @@ const links = [
 ]
 export function Shell({ guest = false }: { guest?: boolean }) {
   const { pathname } = useLocation()
-  const { account, treasures, now, mode, campusName } = useDemo()
+  const { account, treasures, now, mode, campusName, ownerLab } = useDemo()
   if (!account && !['/auth', '/auth/callback', '/auth/activate', '/membership'].includes(pathname)) return <Navigate to="/auth" replace />
   const chrome = ['/explore', '/explore/list', '/archive', '/profile'].includes(pathname)
   return <div className="app-shell">
+    {ownerLab && <div className="lab-notice" role="status">Owner test lab · Isolated test environment</div>}
     {chrome && <header className="topbar">
       <Link to="/explore" className="wordmark">UNFOUND</Link>
       <nav className="desktop-nav" aria-label="Main navigation">

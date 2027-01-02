@@ -14,6 +14,9 @@ import { GeographicMap } from '../explore/GeographicMap'
 import { ArtworkRow } from '../treasures/Details'
 import { PhotoPicker } from '../treasures/CreationFlow'
 import { Archive } from '../profile/AccountScreens'
+import { ownerLabId } from '../../geo/owner-lab'
+import { ownerLab } from '../../services/owner-lab'
+import { ConfirmAction } from './Onboarding'
 
 const safeErrors = new Set([
   'Select a public search zone and a private hiding point.',
@@ -43,7 +46,8 @@ function NewTreasure() {
   const live = useLive(), { pathname } = useLocation(), navigate = useNavigate()
   const step = pathname.endsWith('/location') ? 2 : pathname.endsWith('/review') ? 3 : 1
   const [draft, setDraft] = useState<Draft>(() => ({ title: '', category: 'Letters', story: '', clues: [''],
-    difficulty: 'Moderate', anonymous: false, image: '', place: defaultPlace(), expires: Date.now() + 30 * 86400000 }))
+    difficulty: 'Moderate', anonymous: false, image: '', place: live.campus?.id === ownerLabId
+      ? { ...defaultPlace(), center: [0, 0] } : defaultPlace(), expires: Date.now() + 30 * 86400000 }))
   const [privatePoint, setPrivatePoint] = useState<LngLat>(), [zoneChosen, setZoneChosen] = useState(false)
   const [target, setTarget] = useState<'zone' | 'private'>('zone'), [safe, setSafe] = useState(false)
   const [confirmClaim, setConfirmClaim] = useState(false), [error, setError] = useState('')
@@ -120,7 +124,7 @@ function NewTreasure() {
       {step === 2 && <>
         <div className="segmented">{(['outdoor', 'indoor'] as const).map(mode => <Button key={mode} variant={draft.place.mode === mode ? 'primary' : 'ghost'} onClick={() => place({ mode })}>{mode === 'outdoor' ? 'Outdoor' : 'Indoor'}</Button>)}</div>
         {draft.place.mode === 'outdoor' ? <>
-          <p className="muted">Select the public search center and a separate private hiding point. The local map covers the KL University area.</p>
+          <p className="muted">Select the public search center and a separate private hiding point. {live.campus?.id === ownerLabId ? 'This map is synthetic.' : 'The local map covers the KL University area.'}</p>
           <div className="chips">{(['zone', 'private'] as const).map(t => <Button key={t} variant={target === t ? 'primary' : 'secondary'} onClick={() => setTarget(t)}>{t === 'zone' ? 'Public search center' : 'Private hiding point'}</Button>)}</div>
           <div className="location-map"><GeographicMap treasures={[]} selected={null} onSelect={() => {}}
             placement={{ ...draft.place, privatePoint }} onPlace={p => {
@@ -274,6 +278,13 @@ export function LiveMyTreasures() {
     {items.map(t => <article className="outlined management-card" key={t.id}><ArtworkRow treasure={t} />
       <p className="muted">{t.hidden ? 'Removed by moderation' : t.status} · {t.place.mode === 'outdoor' ? `${t.place.radius} m search zone` : `${t.place.building} · Floor ${t.place.floor}`}</p>
       <div className="chips"><Link className="button button-secondary" to={`/treasures/${t.id}`}>View listing</Link>
+        {live.campus?.id === ownerLabId && live.admin && <ConfirmAction label="Delete test treasure"
+          title="Delete this test treasure?" description="The test listing, claims and associated unshared images will be removed."
+          action={async () => {
+            const pending = await ownerLab.remove(t.id)
+            await live.refresh()
+            if (pending) setError('Listing removed. Image cleanup is queued for a later retry.')
+          }} />}
         {t.status === 'Active' && !t.hidden && <>
           <Link className="button button-secondary" to={`/hide?edit=${t.id}`}>Edit</Link>
           {(['missing', 'expired'] as const).map(state => <Overlay key={state} title={`Mark as ${state}`} trigger={<Button variant="secondary">Mark {state}</Button>}>
