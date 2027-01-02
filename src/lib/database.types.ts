@@ -80,6 +80,7 @@ export type Database = {
           boundary_status: string
           created_at: string
           id: string
+          is_test_fixture: boolean
           name: string
           placement_policy_approved: boolean
           university_id: string
@@ -90,6 +91,7 @@ export type Database = {
           boundary_status?: string
           created_at?: string
           id?: string
+          is_test_fixture?: boolean
           name: string
           placement_policy_approved?: boolean
           university_id: string
@@ -99,6 +101,7 @@ export type Database = {
           boundary_status?: string
           created_at?: string
           id?: string
+          is_test_fixture?: boolean
           name?: string
           placement_policy_approved?: boolean
           university_id?: string

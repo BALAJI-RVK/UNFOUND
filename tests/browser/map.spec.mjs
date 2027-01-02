@@ -1,22 +1,25 @@
 /* global navigator, setTimeout, window */
 import { test, expect } from '@playwright/test'
 
+// Software WebGL can take several seconds to settle after a camera transition.
+test.setTimeout(120000)
+
 for (const width of [360, 390, 768, 1440]) {
   test(`map renders and selects a zone at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/explore')
     const marker = page.getByRole('button', { name: 'Select Terracotta Relief No. 4 search zone' })
     await expect(marker).toBeVisible({ timeout: 30000 })
-    await expect(page.locator('[data-map-ready="true"]')).toBeVisible()
+    await expect(page.locator('[data-map-ready="true"]')).toBeVisible({ timeout: 60000 })
     await expect(page.getByText('Provisional campus map')).toBeVisible()
     await expect(page.getByRole('link', { name: 'OpenStreetMap contributors' })).toBeVisible()
     if ([390, 1440].includes(width)) {
       await page.screenshot({ path: `docs/screenshots/map-${width}.png` })
     }
     await marker.click()
-    await expect(page.locator('[data-map-ready="true"]')).toBeVisible()
+    await expect(page.locator('[data-map-ready="true"]')).toBeVisible({ timeout: 60000 })
     await page.getByRole('button', { name: 'Zoom out' }).click()
-    await expect(page.locator('[data-map-ready="true"]')).toBeVisible()
+    await expect(page.locator('[data-map-ready="true"]')).toBeVisible({ timeout: 60000 })
     await page.getByRole('button', { name: 'Select South Terrace Zine search zone' }).click()
     await expect(page.getByRole('heading', { name: 'South Terrace Zine' })).toBeVisible()
   })
@@ -27,12 +30,12 @@ test('map pans and zooms', async ({ page }) => {
   await page.goto('/explore')
   const marker = page.getByRole('button', { name: 'Select Terracotta Relief No. 4 search zone' })
   await expect(marker).toBeVisible({ timeout: 30000 })
-  await expect(page.locator('[data-map-ready="true"]')).toBeVisible()
+  await expect(page.locator('[data-map-ready="true"]')).toBeVisible({ timeout: 60000 })
   const scale = page.locator('.maplibregl-ctrl-scale')
   const before = await scale.textContent()
   await page.getByRole('button', { name: 'Zoom in' }).click()
   await expect.poll(() => scale.textContent()).not.toBe(before)
-  await expect(page.locator('[data-map-ready="true"]')).toBeVisible()
+  await expect(page.locator('[data-map-ready="true"]')).toBeVisible({ timeout: 60000 })
   const afterZoom = await marker.boundingBox()
   const canvas = await page.locator('.maplibregl-canvas').boundingBox()
   await page.mouse.move(canvas.x + canvas.width * .25, canvas.y + canvas.height * .45)

@@ -21,7 +21,7 @@ const password = () => randomBytes(24).toString('base64url') + 'aA1!'
 const folder = await mkdtemp(join(tmpdir(), 'unfound-access-test-')), file = join(folder, 'test.sql')
 const execute = promisify(execFile), encoder = new TextEncoder()
 const hash = s => createHash('sha256').update(s).digest('hex')
-let stage = 'setup', browser, server
+let stage = 'setup', browser, server, fixturesStarted = false
 const uploaded = []
 const fixtureUsers = []
 function good(r) { if (r.error) throw new Error('Operation failed at ' + stage); return r.data }
@@ -114,6 +114,15 @@ async function browserJourney(treasure) {
   await context.close()
 }
 try {
+  // The legacy suite approves synthetic geography. Never run it against the
+  // beta project after fixture isolation was installed.
+  const isolation = await sql(`select exists(select 1 from information_schema.columns
+    where table_schema='public' and table_name='campuses' and column_name='is_test_fixture') as installed;`, true)
+  if (isolation[0].installed) {
+    stage = 'legacy suite disabled on beta; use verify_phase6a.ps1'
+    throw new Error('Approved fictional geography is prohibited on the beta project.')
+  }
+  fixturesStarted = true
   const admin = await createUser(emails[0]), creator = await createUser(emails[1]), outsider = await createUser(emails[2])
   await sql(`begin;
     insert into public.universities(id,name) values('${university}','Fictional access test');
@@ -325,7 +334,7 @@ try {
   process.exitCode = 1
 } finally {
   await browser?.close().catch(() => {}); server?.kill()
-  try {
+  if (fixturesStarted) try {
     // Include reservations from interrupted uploads for these exact fictional users.
     if (fixtureUsers.length) {
       const reservations = await sql(`select id,bucket,object_key as key from unfound_private.image_uploads

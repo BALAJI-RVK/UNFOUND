@@ -34,7 +34,7 @@ test('production guest journey, responsive map and failed transactions under CSP
   expect(response.headers()['content-security-policy']).toContain("frame-ancestors 'none'")
   expect(response.headers()['x-content-type-options']).toBe('nosniff')
   await expect.poll(() => calls.includes('list')).toBe(true)
-  await expect(page.locator('[data-map-ready="true"]')).toBeVisible()
+  await expect(page.locator('[data-map-ready="true"]')).toBeVisible({ timeout: 60000 })
   for (const width of [360, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     await page.getByRole('button', { name: '2.5D', exact: true }).click()
