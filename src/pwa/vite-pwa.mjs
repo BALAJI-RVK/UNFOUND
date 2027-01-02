@@ -11,7 +11,9 @@ export function publicShell() {
         ...readdirSync(resolve('public/icons')).map(n => '/icons/' + n),
         ...readdirSync(resolve('public/artworks')).map(n => '/artworks/' + n)]
       const assets = Object.keys(bundle).filter(n => n.startsWith('assets/') && !n.endsWith('.map')).map(n => '/' + n)
-      const allowed = ['/index.html', ...publicFiles, ...assets]
+      // Pages redirects /index.html to /. Cache the canonical response so an
+      // offline navigation does not receive a redirected service-worker response.
+      const allowed = ['/', ...publicFiles, ...assets]
       const precache = allowed.filter(n => !n.includes('relief-layer-'))
       const hash = createHash('sha256').update(JSON.stringify(allowed))
       hash.update(readFileSync(resolve('index.html')))

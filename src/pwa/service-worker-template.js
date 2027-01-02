@@ -19,7 +19,7 @@ self.addEventListener('fetch', event => {
   const request = event.request, url = new URL(request.url)
   if (request.method !== 'GET' || request.headers.has('authorization') || url.origin !== self.location.origin) return
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(async () => (await caches.open(CACHE)).match('/index.html')))
+    event.respondWith(fetch(request).catch(async () => (await caches.open(CACHE)).match('/')))
     return
   }
   // Only exact, build-time public paths can enter the cache. Query strings may contain tokens.

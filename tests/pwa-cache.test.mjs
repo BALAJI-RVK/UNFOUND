@@ -14,12 +14,13 @@ test('service worker intercepts only public static paths and never caches creden
   }
   const fetch = async request => { fetched.push(request.url); return { ok: true, type: 'basic', clone() { return this } } }
   const code = template.replace('= __CACHE_NAME__', '= "unfound-shell-test"')
-    .replace('= __PRECACHE__', '= ["/index.html","/assets/app.js"]')
-    .replace('Set(__PUBLIC__)', 'Set(["/index.html","/assets/app.js"])')
+    .replace('= __PRECACHE__', '= ["/","/assets/app.js"]')
+    .replace('Set(__PUBLIC__)', 'Set(["/","/assets/app.js"])')
   runInNewContext(code, { self, caches: { open: async () => cache }, fetch, URL, Request: WorkerRequest, Set })
   let install
   handlers.install({ waitUntil: p => { install = p } }); await install
   assert.ok(saved.every(r => r.credentials === 'omit'))
+  assert.equal(saved[0].url, 'https://example.test/')
   function dispatch(url, method = 'GET', headers = {}) {
     let result
     handlers.fetch({ request: new Request(url, { method, headers }), respondWith: p => { result = p } })

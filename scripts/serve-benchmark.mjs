@@ -24,8 +24,12 @@ createServer(async (req, res) => {
   try {
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return }
     const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
+    if (process.argv.includes('--pages') && pathname === '/index.html') {
+      res.writeHead(308, { Location: '/' }).end(); return
+    }
     let path = resolve(root, '.' + pathname)
     if (path !== root && !path.startsWith(root + sep)) { res.writeHead(403).end(); return }
+    if (pathname === '/') path = resolve(root, 'index.html')
     try { if (!(await stat(path)).isFile()) throw new Error() }
     catch {
       if (!req.headers.accept?.includes('text/html')) { res.writeHead(404).end(); return }

@@ -5,5 +5,6 @@
   Referrer-Policy: no-referrer
   Permissions-Policy: geolocation=(self), microphone=(), camera=(self)
   Strict-Transport-Security: max-age=31536000
+  X-Robots-Tag: noindex, nofollow, noarchive
 /sw.js
   Cache-Control: no-cache
