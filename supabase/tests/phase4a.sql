@@ -65,19 +65,12 @@ do $$ declare result jsonb; begin
       '20000000-0000-4000-8000-000000000001','verified');
     raise exception 'Self verification unexpectedly allowed';
   exception when insufficient_privilege then null; end;
-  begin
-    perform public.publish_treasure('40000000-0000-4000-8000-000000000001',
-      jsonb_build_object('safe_placement_confirmed',true,'placement_type','outdoor',
-        'expires_at',now()+interval '7 days','zone_lon',1,'zone_lat',1,
-        'point_lon',1.0001,'point_lat',1,'radius',30));
-    raise exception 'Outside zone accepted';
-  exception when raise_exception then
-    if sqlerrm <> 'Invalid or unapproved placement' then raise; end if;
-  end;
-  result := public.publish_treasure('40000000-0000-4000-8000-000000000001',
+  if public.preview_treasure_zone('40000000-0000-4000-8000-000000000001',1,1,30) is not null
+    then raise exception 'Outside zone accepted'; end if;
+  result := public.publish_treasure_once('40000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001',
     jsonb_build_object('title','Test letter','description','A test description for the hunt',
     'category','Letters','difficulty','Easy','anonymous',true,'placement_type','outdoor',
-    'zone_lon',0,'zone_lat',0,'point_lon',0.0001,'point_lat',0,'radius',30,
+    'zone_preview_id',public.preview_treasure_zone('40000000-0000-4000-8000-000000000001',0.0001,0,30)->>'id',
     'expires_at',now()+interval '7 days','safe_placement_confirmed',true,'clues',jsonb_build_array('Public path')));
   insert into test_values values ('id',result->>'id'),('code',result->>'discovery_code');
   if (select count(*) from public.explore_treasures('40000000-0000-4000-8000-000000000001')) <> 1 then
@@ -92,7 +85,8 @@ do $$ begin
   if (public.claim_treasure((select value::uuid from test_values where key='id'),
       (select value from test_values where key='code'))->>'ok')::boolean then raise exception 'Cross-campus claim allowed'; end if;
   begin
-    perform public.publish_treasure('40000000-0000-4000-8000-000000000002','{}'::jsonb);
+    perform public.publish_treasure_once('40000000-0000-4000-8000-000000000002','50000000-0000-4000-8000-000000000002',
+      '{"placement_type":"indoor"}'::jsonb);
     raise exception 'Provisional campus publication allowed';
   exception when raise_exception then
     if sqlerrm <> 'Campus placement policy is not approved' then raise; end if;

@@ -40,7 +40,7 @@ do $$ declare result jsonb; begin
       'title','Fictional lab letter','description','A fictional test letter for the lab.',
       'category','Letters','difficulty','Easy','anonymous',true,'placement_type','outdoor',
       'photo_id','93000000-0000-4000-8000-000000000001',
-      'zone_lon',0,'zone_lat',0,'point_lon',0.0001,'point_lat',0,'radius',30,
+      'zone_preview_id',public.preview_treasure_zone('10000000-0000-4000-8000-000000000003',0.0001,0,30)->>'id',
       'expires_at',now()+interval '7 days','safe_placement_confirmed',true,'clues',jsonb_build_array('Fictional path')));
   insert into lab_result values('publication',result);
   if not exists(select 1 from public.owner_lab_inventory() x where x->>'id'=result->>'id')
@@ -50,7 +50,7 @@ do $$ declare result jsonb; begin
   begin
     perform public.publish_treasure('10000000-0000-4000-8000-000000000002','{}');
     raise exception 'Real campus publish allowed';
-  exception when raise_exception then
+  exception when insufficient_privilege then null; when raise_exception then
     if sqlerrm not in ('Campus placement policy is not approved','Invalid expiry') then raise; end if;
   end;
 end $$;

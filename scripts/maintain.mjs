@@ -13,7 +13,7 @@ if (!process.argv.includes('--execute')) {
 const secret = process.env.SUPABASE_SECRET_KEY
 if (!secret?.startsWith('sb_secret_')) throw new Error('A server-side Supabase secret is required.')
 const admin = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } })
-for (const fn of ['prune_guest_access', 'prune_onboarding', 'prune_manual_invitations']) {
+for (const fn of ['prune_guest_access', 'prune_onboarding', 'prune_manual_invitations', 'prune_zone_previews']) {
   const { error } = await admin.rpc(fn)
   if (error) throw new Error('Maintenance failed at ' + fn)
   console.log(fn + ' completed.')
