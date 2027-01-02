@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from '../lib/validation.ts'
 import { getSupabaseClient } from '../lib/supabase'
 import type { AccessFields } from './onboarding-model'
 export type { AccessFields } from './onboarding-model'

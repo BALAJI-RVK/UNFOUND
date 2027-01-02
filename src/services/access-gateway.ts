@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from '../lib/validation.ts'
 
 const endpoint = (action: string) => {
   const url = import.meta.env.VITE_SUPABASE_URL

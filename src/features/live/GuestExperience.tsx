@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { z } from 'zod'
+import { z } from '../../lib/validation.ts'
 import { Shell } from '../../components/Shell'
 import { ActionLink, ErrorMessage, Screen } from '../../components/Screen'
 import { Button, Field } from '../../components/ui'

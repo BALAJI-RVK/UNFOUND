@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { z } from 'zod'
+import { z } from '../../lib/validation.ts'
 import { ArrowRight, LogOut, Shield } from 'lucide-react'
 import { ActionLink, ErrorMessage, Screen } from '../../components/Screen'
 import { Button, Field } from '../../components/ui'

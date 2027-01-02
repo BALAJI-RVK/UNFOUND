@@ -1,9 +1,10 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0'
 import { MAX_INPUT_BYTES, processImage } from '../_shared/image.ts'
+import { allowedOrigins } from '../_shared/cors.ts'
 
 type Reservation = { id: string; bucket: string; key: string }
 const buckets = ['treasure-photos', 'discovery-proofs', 'avatars']
-const origins = new Set(['http://localhost:5173', 'http://127.0.0.1:5173'])
+const origins = allowedOrigins(Deno.env.get('UNFOUND_ALLOWED_ORIGINS'), ['http://localhost:5173', 'http://127.0.0.1:5173'])
 
 function keyFromEnv(single: string, multiple: string, legacy: string) {
   const direct = Deno.env.get(single) ?? Deno.env.get(legacy)
@@ -19,7 +20,7 @@ const secretKey = keyFromEnv('SUPABASE_SECRET_KEY', 'SUPABASE_SECRET_KEYS', 'SUP
 const options = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
 const admin = createClient(url, secretKey, options)
 
-async function boundedBody(request: Request, limit: number): Promise<Uint8Array> {
+async function boundedBody(request: Request, limit: number): Promise<Uint8Array<ArrayBuffer>> {
   const declared = request.headers.get('content-length')
   if (declared && (!/^\d+$/.test(declared) || Number(declared) > limit)) throw new Error('Body too large')
   const reader = request.body?.getReader()
@@ -104,7 +105,7 @@ Deno.serve(async request => {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
     return reply({ error: 'Invalid upload request' }, 400)
   }
-  let input: Uint8Array
+  let input: Uint8Array<ArrayBuffer>
   try { input = await boundedBody(request, MAX_INPUT_BYTES) }
   catch { return reply({ error: 'Invalid image input' }, 400) }
   const hash = await crypto.subtle.digest('SHA-256', input)

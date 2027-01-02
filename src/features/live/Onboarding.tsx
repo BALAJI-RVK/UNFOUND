@@ -7,7 +7,7 @@ import { onboarding, type AccessFields } from '../../services/onboarding'
 import { accessFieldsSchema } from '../../services/onboarding-model'
 import { issueInvitation } from '../../services/access-gateway'
 import { getSupabaseClient } from '../../lib/supabase'
-import { z } from 'zod'
+import { z } from '../../lib/validation.ts'
 
 export function AccessForm({ submit, label }: { submit: (fields: AccessFields) => Promise<void>; label: string }) {
   const [fields, setFields] = useState<AccessFields>({ name: '', email: '', student: '' })

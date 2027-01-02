@@ -1,0 +1,9 @@
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://zlscqmpfmkfrfjwqifsb.supabase.co; font-src 'self' data:; connect-src 'self' https://zlscqmpfmkfrfjwqifsb.supabase.co wss://zlscqmpfmkfrfjwqifsb.supabase.co; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: geolocation=(self), microphone=(), camera=(self)
+  Strict-Transport-Security: max-age=31536000
+/sw.js
+  Cache-Control: no-cache

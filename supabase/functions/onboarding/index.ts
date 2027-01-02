@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0'
+import { allowedOrigins } from '../_shared/cors.ts'
 
 function keyFromEnv(single: string, multiple: string, legacy: string) {
   const direct = Deno.env.get(single) ?? Deno.env.get(legacy)
@@ -11,7 +12,7 @@ const url = Deno.env.get('SUPABASE_URL') ?? ''
 const secret = keyFromEnv('SUPABASE_SECRET_KEY', 'SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY')
 const options = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
 const service = createClient(url, secret, options)
-const origins = new Set(['http://localhost:5173', 'http://127.0.0.1:5173'])
+const origins = allowedOrigins(Deno.env.get('UNFOUND_ALLOWED_ORIGINS'), ['http://localhost:5173', 'http://127.0.0.1:5173'])
 
 async function body(request: Request): Promise<Record<string, unknown>> {
   const declared = request.headers.get('content-length')

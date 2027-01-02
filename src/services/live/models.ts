@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from '../../lib/validation.ts'
 import { categories, difficulties, type Treasure } from '../../demo/store.ts'
 
 const cardSchema = z.object({

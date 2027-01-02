@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from '../lib/validation.ts'
 
 export const accessFieldsSchema = z.object({
   name: z.string().trim().min(2).max(80).refine(value => !/\p{Cc}/u.test(value)),
