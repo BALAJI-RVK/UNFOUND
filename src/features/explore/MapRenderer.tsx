@@ -18,7 +18,7 @@ maplibregl.setWorkerUrl(workerUrl)
 
 export type MapProps = {
   treasures: Treasure[]; selected: Treasure | null; onSelect: (t: Treasure) => void
-  onPlace?: (center: LngLat) => void; placement?: { center: LngLat; radius: number; privatePoint?: LngLat; showZone?: boolean }
+  onPlace?: (center: LngLat) => void; placement?: { center: LngLat; radius: number; privatePoint?: LngLat; showZone?: boolean; pinLabel?: string }
   focusPoint?: LngLat
 }
 type MapView = '2D' | '2.5D'
@@ -194,7 +194,7 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
     const element = document.createElement('button')
     element.type = 'button'
     element.className = 'geo-position private-position'
-    element.setAttribute('aria-label', 'Move hiding pin with arrow keys')
+    element.setAttribute('aria-label', placement.pinLabel ?? 'Move hiding pin with arrow keys')
     const marker = new maplibregl.Marker({ element, draggable: true }).setLngLat(placement.privatePoint).addTo(map.current)
     const update = () => { const p = marker.getLngLat(); placeCallback.current?.([p.lng, p.lat]) }
     marker.on('dragend', update)
@@ -205,7 +205,7 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
       e.preventDefault(); const p = marker.getLngLat(); marker.setLngLat(destination([p.lng, p.lat], 1, bearing)); update()
     })
     return () => { marker.remove() }
-  }, [ready, placement?.privatePoint])
+  }, [ready, placement?.privatePoint, placement?.pinLabel])
   const radius = placement?.radius ?? selected?.place.radius ?? 30
   const warning = fix && fix.accuracy > radius
   const proximity = fix && selected?.place.mode === 'outdoor' ? zoneDistance(fix.position, selected.place.center, radius, fix.accuracy) : null

@@ -581,6 +581,7 @@ export type Database = {
         Returns: Json
       }
       preview_treasure_zone: { Args: { p_campus: string; p_lon: number; p_lat: number; p_radius: number }; Returns: Json }
+      create_owner_lab_building: { Args: { p_name: string; p_lon: number; p_lat: number }; Returns: string }
       request_indoor_place: { Args: { p_campus: string; p_building: string; p_floor: string }; Returns: string }
       indoor_place_queue: { Args: { p_campus: string }; Returns: Json[] }
       review_indoor_place: { Args: { p_id: string; p_approve: boolean }; Returns: undefined }

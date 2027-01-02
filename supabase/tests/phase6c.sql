@@ -46,8 +46,10 @@ do $$ declare z jsonb; pub jsonb; begin
   if public.request_indoor_place('10000000-0000-4000-8000-000000000003','Fictional review','Mezzanine')<>'pending'
     then raise exception 'Request failed'; end if;
   perform public.request_indoor_place('10000000-0000-4000-8000-000000000003','Fictional review','Mezzanine');
-  if (select count(*) from public.indoor_place_queue('10000000-0000-4000-8000-000000000003'))<>1 then raise exception 'Duplicate request'; end if;
-  insert into result select 'request',x from public.indoor_place_queue('10000000-0000-4000-8000-000000000003') x;
+  if (select count(*) from public.indoor_place_queue('10000000-0000-4000-8000-000000000003') x
+    where x->>'building'='Fictional review' and x->>'floor'='Mezzanine')<>1 then raise exception 'Duplicate request'; end if;
+  insert into result select 'request',x from public.indoor_place_queue('10000000-0000-4000-8000-000000000003') x
+    where x->>'building'='Fictional review' and x->>'floor'='Mezzanine';
   if public.preview_treasure_zone('10000000-0000-4000-8000-000000000003',1,1,30) is not null then raise exception 'Outside zone accepted'; end if;
   if has_function_privilege('authenticated','public.publish_treasure(uuid,jsonb)','execute') or
     has_function_privilege('authenticated','public.publish_treasure_once_internal(uuid,uuid,jsonb)','execute') then raise exception 'Internal publisher exposed'; end if;

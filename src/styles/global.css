@@ -225,6 +225,15 @@ input[type=checkbox], input[type=range] { accent-color: var(--accent); }
 .indoor-marker.selected > span:first-child { border-color: var(--accent); }
 .test-locate { position: absolute; z-index: 3; bottom: 32px; right: 10px; display: flex; align-items: center; gap: 5px; min-height: 40px; padding: 4px 9px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 5px; font-size: 12px; }
 .location-map .test-locate { bottom: 28px; }
+.building-selector { position: relative; display: grid; gap: 5px; }
+.building-input { position: relative; }
+.building-input input { width: 100%; padding: 10px 36px 10px 12px; min-height: 44px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.building-input svg { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.building-options { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); max-height: 240px; overflow-y: auto; }
+.building-options p { padding: 8px 12px; font-size: 13px; }
+.building-options button { display: block; width: 100%; text-align: left; min-height: 44px; padding: 8px 12px; border: 0; background: transparent; color: var(--ink); }
+.building-options button[data-active=true], .building-options button:hover { background: var(--container); }
+.building-options button[aria-selected=true] { font-weight: 700; }
 .geo-position { width: 14px; height: 14px; border: 2px solid white; border-radius: 50%; background: var(--gps); pointer-events: none; }
 .private-position { pointer-events: auto; cursor: grab; width: 22px; height: 22px; padding: 0; background: var(--accent); }
 .geo-map-label, .geo-status, .geo-failure, .geo-controls { position: absolute; z-index: 2; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
@@ -339,6 +348,13 @@ input[type=checkbox], input[type=range] { accent-color: var(--accent); }
 .install-banner small, .settings-toggle small { color: var(--muted); }
 .install-dismiss { display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); min-width: 44px; min-height: 44px; }
 .install-banner .button { white-space: nowrap; }
+.install-help { position: relative; font-size: 13px; color: var(--accent); }
+.install-help summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; white-space: nowrap; }
+.install-help p { position: absolute; z-index: 10; right: 0; top: 100%; width: min(260px, 75vw); padding: 12px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px #0002; }
+.pwa-diagnostics { padding: 12px; border: 1px solid var(--line); overflow-wrap: anywhere; }
+.pwa-diagnostics dl { display: grid; gap: 4px; font-size: 12px; }
+.pwa-diagnostics dl div { display: flex; gap: 8px; }
+.pwa-diagnostics dt { font-weight: 700; }
 .settings-page { width: min(680px, 100%); margin-inline: auto; }
 .profile-hero { display: flex; align-items: center; gap: 20px; padding: 14px 0; }
 .profile-hero h2 { font-size: clamp(22px, 5vw, 32px); }

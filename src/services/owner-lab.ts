@@ -6,6 +6,11 @@ function client() {
   return value
 }
 export const ownerLab = {
+  createBuilding: async (name: string, point: [number, number]) => {
+    const { data, error } = await client().rpc('create_owner_lab_building', { p_name: name, p_lon: point[0], p_lat: point[1] })
+    if (error || !data) throw new Error('Building could not be created. Check the name and test location.')
+    return data
+  },
   enter: async () => {
     const { data, error } = await client().rpc('enter_owner_lab')
     if (error || !data) throw new Error('Test access is unavailable.')

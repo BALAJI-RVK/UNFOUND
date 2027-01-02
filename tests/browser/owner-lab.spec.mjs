@@ -11,6 +11,9 @@ const admin = '91000000-0000-4000-8000-000000000001'
 const student = '91000000-0000-4000-8000-000000000002'
 const treasure = '92000000-0000-4000-8000-000000000001'
 const image = '93000000-0000-4000-8000-000000000001'
+const labHall = '30000000-0000-4000-8000-000000000003'
+const newBuilding = '30000000-0000-4000-8000-000000000009'
+const newFloor = '40000000-0000-4000-8000-000000000009'
 const code = '0123456789abcdef0123456789abcdef'
 let server
 
@@ -64,8 +67,14 @@ async function mockAccount(context, user, state) {
     else if (action === 'enter_owner_lab') { state.allowed[admin] = true; json = lab }
     else if (action === 'set_owner_lab_participant') { state.allowed[student] = body.p_enabled; json = null }
     else if (action === 'owner_lab_inventory') json = card ? [{ id: treasure, title: card.title, state: card.state }] : []
-    else if (path.endsWith('/buildings')) json = [{ id: '30000000-0000-4000-8000-000000000003', name: 'Fictional Lab Hall' }]
-    else if (path.endsWith('/building_floors')) json = [{ id: '40000000-0000-4000-8000-000000000003', building_id: '30000000-0000-4000-8000-000000000003', label: 'Ground' }]
+    else if (path.endsWith('/buildings')) json = [{ id: labHall, name: 'Fictional Lab Hall' },
+      ...(state.createdBuilding ? [{ id: newBuilding, name: state.createdBuilding }] : [])]
+    else if (path.endsWith('/building_floors')) json = [{ id: '40000000-0000-4000-8000-000000000003', building_id: labHall, label: 'Ground' },
+      ...(state.createdBuilding ? [{ id: newFloor, building_id: newBuilding, label: 'Ground' }] : [])]
+    else if (action === 'create_owner_lab_building') {
+      expect(body.p_lon).toBeDefined(); expect(body.p_lat).toBeDefined()
+      state.createdBuilding = body.p_name; json = newBuilding
+    }
     else if (action === 'preview_treasure_zone') {
       state.previewCount = (state.previewCount ?? 0) + 1
       json = { id: '94000000-0000-4000-8000-000000000001', lon: body.p_lon + .0001, lat: body.p_lat, radius: body.p_radius }
@@ -80,7 +89,7 @@ async function mockAccount(context, user, state) {
         category: body.p_data.category, difficulty: body.p_data.difficulty, state: 'active',
         expires_at: body.p_data.expires_at, placement_type: body.p_data.placement_type, zone_lon: .0001,
         zone_lat: 0, radius: 30, building_id: body.p_data.building_id ?? null, floor_id: body.p_data.floor_id ?? null,
-        building_name: body.p_data.placement_type === 'indoor' ? 'Fictional Lab Hall' : null,
+        building_name: body.p_data.placement_type === 'indoor' ? body.p_data.building_id === newBuilding ? state.createdBuilding : 'Fictional Lab Hall' : null,
         floor_label: body.p_data.placement_type === 'indoor' ? 'Ground' : null,
         building_lon: body.p_data.placement_type === 'indoor' ? 0 : null, building_lat: body.p_data.placement_type === 'indoor' ? .0005 : null,
         photo_id: image, creator_name: 'Test Admin', clues: body.p_data.clues }
@@ -179,15 +188,21 @@ test('indoor review and building marker in the isolated lab', async ({ browser }
     await page.waitForTimeout(1000)
     expect(state.previewCount).toBe(count)
     await page.getByRole('button', { name: 'Indoor', exact: true }).click()
-    await page.getByLabel('Search buildings').fill('Lab')
-    await page.getByLabel('Building', { exact: true }).selectOption('other')
+    const selector = page.getByRole('combobox', { name: 'Building' })
+    await selector.fill('Mech')
+    await expect(page.getByText('No matching buildings.', { exact: false })).toBeVisible()
+    await page.getByRole('option', { name: 'Other Building' }).click()
     await page.getByLabel('Building name').fill('Fictional Annex')
     await page.getByLabel('Floor', { exact: true }).selectOption('other')
     await page.getByLabel('Floor or level name').fill('Mezzanine')
-    await page.getByRole('button', { name: 'Request location review' }).click()
-    await expect(page.getByText('Sent for administrator review.', { exact: false })).toBeVisible()
-    await page.getByLabel('Building', { exact: true }).selectOption('30000000-0000-4000-8000-000000000003')
-    await page.getByLabel('Floor', { exact: true }).selectOption('40000000-0000-4000-8000-000000000003')
+    await page.getByRole('button', { name: 'Place a new fictional building' }).click()
+    const marker = page.locator('.maplibregl-canvas')
+    await expect(page.locator('[data-map-ready=true]')).toBeVisible({ timeout: 30000 })
+    const bounds = await marker.boundingBox()
+    await marker.tap({ position: { x: bounds.width / 2, y: bounds.height / 2 } })
+    await page.getByRole('button', { name: 'Create test building' }).click()
+    await expect(selector).toHaveValue('Fictional Annex')
+    await page.getByLabel('Floor', { exact: true }).selectOption(newFloor)
     await page.getByLabel('Permitted room (optional)').fill('12 / public reading area')
     await page.getByRole('button', { name: 'Confirm Location' }).click()
     await page.getByRole('button', { name: 'Review Treasure' }).click()
@@ -198,11 +213,46 @@ test('indoor review and building marker in the isolated lab', async ({ browser }
     await page.getByRole('link', { name: 'Return to explore' }).click()
     await expect(page.getByRole('button', { name: 'Select Fictional indoor study building' })).toBeVisible({ timeout: 30000 })
     await page.getByRole('button', { name: 'Select Fictional indoor study building' }).click()
-    await expect(page.getByText('Fictional Lab Hall · Ground')).toBeVisible()
+    await expect(page.getByText('Fictional Annex · Ground')).toBeVisible()
     await expect(page.getByText('1 active treasures')).toBeVisible()
     await page.getByRole('button', { name: 'Use Test Location' }).click()
     await expect(page.getByText('Simulated test location', { exact: false })).toBeVisible()
     await page.getByRole('link', { name: 'List', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Fictional indoor study' })).toBeVisible()
+  } finally { await context.close() }
+})
+
+test('building search supports keyboard and a pending review preserves the draft', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 850 } })
+  try {
+    await mockAccount(context, student, { allowed: { [student]: true }, card: null, claimed: false })
+    const page = await context.newPage()
+    await page.goto('http://127.0.0.1:4194/profile')
+    await page.getByRole('button', { name: 'Open test lab' }).click()
+    await page.getByRole('link', { name: 'Hide', exact: true }).first().click()
+    await page.getByLabel('Title', { exact: true }).fill('Fictional pending draft')
+    await page.getByLabel('Story').fill('A fictional story to preserve during review.')
+    await page.getByLabel('Field clue 1').fill('Look in the public hall.')
+    await page.getByRole('button', { name: 'Add clue' }).click()
+    await page.getByRole('button', { name: 'Continue to location' }).click()
+    await page.getByRole('button', { name: 'Indoor', exact: true }).click()
+    const building = page.getByRole('combobox', { name: 'Building' })
+    await building.focus()
+    await expect(page.getByRole('option', { name: 'Fictional Lab Hall' })).toBeVisible()
+    await building.fill('Lab')
+    await building.press('ArrowDown'); await building.press('Enter')
+    await expect(building).toHaveValue('Other Building')
+    await page.getByLabel('Building name').fill('Fictional pending annex')
+    await page.getByLabel('Floor', { exact: true }).selectOption('other')
+    await page.getByLabel('Floor or level name').fill('Mezzanine')
+    await page.getByRole('button', { name: 'Request location review' }).click()
+    await expect(page.getByText('Sent for administrator review.', { exact: false })).toBeVisible()
+    await page.goto('http://127.0.0.1:4194/profile')
+    await page.getByRole('button', { name: 'Open test lab' }).click()
+    await page.getByRole('link', { name: 'Hide', exact: true }).first().click()
+    await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Fictional pending draft')
+    await page.getByRole('button', { name: 'Continue to location' }).click()
+    await expect(page.getByLabel('Building name')).toHaveValue('Fictional pending annex')
+    await expect(page.getByLabel('Floor or level name')).toHaveValue('Mezzanine')
   } finally { await context.close() }
 })
