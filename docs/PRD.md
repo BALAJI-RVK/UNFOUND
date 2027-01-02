@@ -1,5 +1,13 @@
 # UNFOUND product requirements
 
+## Permanent product principles
+
+Keep the student experience extremely simple and the backend secure. Don't make students deal with complexities that our system should handle.
+
+We can improve the map throughout the project's lifetime. We shouldn't let an incomplete building directory prevent us from delivering a working product.
+
+Ship reliable workflows first. Keep the interface focused, minimize friction, stay within sustainable free infrastructure and use real student feedback to decide what to improve.
+
 ## Revised access model
 
 Explorers browse and claim without registration using short-lived campus proximity authorization. Only approved creators need permanent accounts. Administrators manually verify identity before invitation redemption. GPS does not establish student identity. See [Phase 5A.3](PHASE_5A3_ACCESS.md).
@@ -18,7 +26,7 @@ The MVP serves one campus with a configurable boundary. Chat, payments, augmente
 | As a creator, I want approved access | An administrator manually verifies identity and grants creator membership after secure invitation redemption. Email ownership is not inferred from administrative approval. Suspended and expired creators are denied. |
 | As a student, I want to explore | A responsive map and accessible list show active treasures in public search areas. Category filters agree in both views. Loading, empty and error states are usable. |
 | As a hunter, I want clues | Detail shows title, description, category, difficulty, clues and outdoor zone or building and floor. Private hiding coordinates never appear in public responses. |
-| As a creator, I want to place a treasure | Outdoor placement supports a manually selected search area and boundary validation. Indoor placement uses an approved building, floor and optional permitted room. Reject unsafe placements and more than three concurrent active treasures. |
+| As a creator, I want to place a treasure | Choose one private outdoor pin and radius or enter an indoor building and floor with optional public hints. Directory matches are optional. Unmapped items appear in the list. Require safe placement, campus authorization and at most three active treasures. |
 | As a creator, I want anonymity | A public anonymous label hides creator identity from other students. The server retains ownership for moderation and claims. |
 | As a finder, I want to claim a find | A valid secret code creates one claim atomically. Invalid or repeated attempts do not reveal the code or create duplicate claims. Optional photo proof and creator confirmation are supported. |
 | As a student, I want history | Only the owner can see personal discovery and creation history with current status. |

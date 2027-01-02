@@ -1,5 +1,9 @@
 # Architecture proposal
 
+## Phase 7A
+
+Follow the [product principles](PRD.md) by keeping directory maintenance independent of publication. The transactional publisher resolves campus-scoped names, creates unverified references when needed and projects the supplied labels. Only independently positioned, verified buildings get a map marker. MapLibre continues to use the same data for both views. See the [survey plan](CAMPUS_MAPPING_PLAN.md).
+
 ## Phase 5A.3 access revision
 
 The access gateway issues short-lived, campus-scoped guest capabilities after PostGIS proximity checks. Supabase Auth remains closed to public and anonymous signup and manages permanent creator and administrator accounts. Manual invitations use trusted Auth administration. See [Phase 5A.3](PHASE_5A3_ACCESS.md).

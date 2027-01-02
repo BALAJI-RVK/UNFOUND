@@ -1,5 +1,7 @@
 # Location workflow simplification
 
+> Historical record. [Phase 7A](PHASE_7A.md) supersedes individual building and floor approval. Campus-wide restrictions remain.
+
 ## Findings
 
 The owner lab and KL University use separate memberships and policies. The real campus remains provisional with placement policy approval disabled. Its publishing restriction was therefore expected. The old indoor form required directory IDs, and the directory query only refreshed on explicit invalidation. An approved request could leave a text draft disconnected from the new IDs. The outdoor form only drew a zone after a server preview arrived, so a selected pin or changed radius could appear to have no radius.

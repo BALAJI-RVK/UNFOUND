@@ -10,7 +10,7 @@ The versioned SQL in [supabase/migrations](../supabase/migrations) defines the h
 |---|---|
 | `universities`, `campuses` | University and campus references, including a provisional or approved multipolygon boundary |
 | `profiles`, `memberships` | User profile and campus verification status with optional expiry |
-| `buildings`, `building_floors` | Campus-scoped indoor reference data and approval flags |
+| `buildings`, `building_floors` | Campus-scoped indoor labels and historical approval flags. Text publication can create unverified labels. Only independently verified positions qualify for markers. |
 | `treasures`, `treasure_clues` | Public search-zone or indoor references, lifecycle state and ordered clues |
 | `claims`, `reports` | Finder claims and campus moderation reports |
 | `unfound_private.campus_roles`, `unfound_private.approved_areas` | Operator-managed administrator roles and approved placement polygons |

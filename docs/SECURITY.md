@@ -6,7 +6,7 @@ Guest capabilities are verified by the access gateway and service-only RPCs. Gue
 
 ## Database and image controls
 
-The deployed migrations use RLS and explicit grants for exposed tables. Private tables have no browser grants. Checked security-definer RPCs use an empty search path and fully qualified objects. Membership and administrator roles are operator controlled. Publication requires an approved boundary, approved placement policy and approved area or indoor building and floor. The seeded campus is provisional and cannot publish.
+The deployed migrations use RLS and explicit grants for exposed tables. Private tables have no browser grants. Checked security-definer RPCs use an empty search path and fully qualified objects. Membership and administrator roles are operator controlled. Publication requires creator access, an approved boundary, placement policy and safe placement confirmation. Outdoor zones require approved area coverage. Indoor text is untrusted public content subject to validation, reporting and moderation. Directory flags control suggestions and map verification. They cannot establish physical safety. The seeded real campus remains provisional.
 
 Discovery codes use 128 random bits and store only SHA-256 verifiers. The code is returned to the creator at creation. Claims lock the treasure and use a unique live-claim index. Failed guesses return normally so database rate counters persist. Database digest comparison is not guaranteed constant-time. Network-level abuse controls and further review remain pilot gates.
 
