@@ -7,6 +7,9 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
 
+const baselineRef = process.env.UNFOUND_BENCH_BASELINE || '9169eaf'
+const outputFile = process.env.UNFOUND_BENCH_OUTPUT || 'docs/screenshots/phase-5b/desktop-diagnostic.json'
+if (!/^[0-9a-f]{7,40}$/i.test(baselineRef)) throw new Error('Use a commit hash for the baseline')
 const root = resolve('.'), temp = await mkdtemp(join(tmpdir(), 'unfound-5b-diag-'))
 if (!temp.startsWith(join(tmpdir(), 'unfound-5b-diag-'))) throw new Error('Unexpected temporary directory')
 const baseline = join(temp, 'baseline'), servers = [], results = []
@@ -14,7 +17,7 @@ let linked = false
 try {
   await mkdir(baseline)
   const archive = join(temp, 'baseline.zip')
-  execFileSync('git', ['archive', '--format=zip', '-o', archive, '9169eaf'])
+  execFileSync('git', ['archive', '--format=zip', '-o', archive, baselineRef])
   execFileSync('tar', ['-xf', archive, '-C', baseline])
   await symlink(join(root, 'node_modules'), join(baseline, 'node_modules'), 'junction'); linked = true
   for (const [cwd, name, port] of [[baseline, 'baseline', 4192], [root, 'current', 4193]]) {
@@ -54,7 +57,7 @@ try {
     } finally { await browser.close() }
     console.log('Desktop pair ' + sample + ' complete')
   }
-  await writeFile('docs/screenshots/phase-5b/desktop-diagnostic.json', JSON.stringify(results, null, 2) + '\n')
+  await writeFile(outputFile, JSON.stringify(results, null, 2) + '\n')
 } finally {
   for (const server of servers) if (server.exitCode === null) { server.kill(); await once(server, 'exit') }
   if (linked) await rmdir(join(baseline, 'node_modules'))
