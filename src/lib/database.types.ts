@@ -399,6 +399,27 @@ export type Database = {
         Args: { p_id: string; p_user: string }
         Returns: boolean
       }
+      admin_access_requests: {
+        Args: { p_campus: string; p_offset?: number }
+        Returns: Json
+      }
+      admin_create_invitation: {
+        Args: {
+          p_campus: string
+          p_email: string
+          p_name: string
+          p_student: string
+        }
+        Returns: string
+      }
+      admin_prepare_invitation: {
+        Args: { p_campus: string; p_id: string }
+        Returns: Json
+      }
+      admin_reject_access: {
+        Args: { p_campus: string; p_id: string }
+        Returns: undefined
+      }
       admin_set_membership: {
         Args: {
           p_campus: string
@@ -406,6 +427,14 @@ export type Database = {
           p_status: string
           p_user: string
         }
+        Returns: undefined
+      }
+      admin_student_list: {
+        Args: { p_campus: string; p_offset?: number }
+        Returns: Json
+      }
+      admin_suspend_student: {
+        Args: { p_campus: string; p_user: string }
         Returns: undefined
       }
       authorize_image_read: {
@@ -470,6 +499,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      finish_invitation: {
+        Args: { p_accepted: boolean; p_id: string; p_lease: string }
+        Returns: undefined
+      }
       image_cleanup_candidates: { Args: { p_user?: string }; Returns: Json[] }
       membership_review_queue: { Args: { p_campus: string }; Returns: Json[] }
       moderate_report: {
@@ -479,6 +512,7 @@ export type Database = {
       moderation_queue: { Args: { p_campus: string }; Returns: Json[] }
       my_treasure_history: { Args: { p_campus: string }; Returns: Json[] }
       pending_claims: { Args: { p_treasure: string }; Returns: Json[] }
+      prune_onboarding: { Args: Record<PropertyKey, never>; Returns: undefined }
       publish_treasure: {
         Args: { p_campus: string; p_data: Json }
         Returns: Json
@@ -494,6 +528,15 @@ export type Database = {
       request_membership: { Args: { p_campus: string }; Returns: undefined }
       reserve_image_upload: { Args: { p_bucket: string }; Returns: Json }
       set_profile_avatar: { Args: { p_id: string }; Returns: undefined }
+      submit_access_request: {
+        Args: {
+          p_email: string
+          p_ip_digest: string
+          p_name: string
+          p_student: string
+        }
+        Returns: Json
+      }
       treasure_detail: { Args: { p_id: string }; Returns: Json }
     }
     Enums: {
