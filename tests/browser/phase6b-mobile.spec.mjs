@@ -1,3 +1,4 @@
+/* global console */
 import { test, expect } from '@playwright/test'
 
 test('install suggestion can be dismissed and remains dismissed', async ({ page }) => {
@@ -50,10 +51,29 @@ test('smartphone-sized images are compressed to each limit', async ({ page }) =>
     }
     return results
   })
+  console.log('Synthetic image compression results', JSON.stringify(results))
   for (const result of results) {
     expect(result.size).toBeLessThanOrEqual(result.limit)
     expect(Math.max(result.width, result.height)).toBeLessThanOrEqual(1280)
     expect(['image/webp', 'image/jpeg']).toContain(result.type)
   }
+})
+
+test('JPEG orientation is corrected before producing the preview', async ({ page }) => {
+  await page.goto('/profile')
+  const dimensions = await page.evaluate(async () => {
+    const { compressImage, dataUrlBlob, imageDimensions } = await import('/src/demo/images.ts')
+    const canvas = document.createElement('canvas'); canvas.width = 800; canvas.height = 400
+    canvas.getContext('2d').fillRect(0, 0, 800, 400)
+    const jpeg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg'))
+    const bytes = new Uint8Array(await jpeg.arrayBuffer())
+    // EXIF TIFF orientation 6, a 90-degree clockwise rotation.
+    const exif = new Uint8Array([0xff,0xe1,0,34,69,120,105,102,0,0,73,73,42,0,8,0,0,0,
+      1,0,18,1,3,0,1,0,0,0,6,0,0,0,0,0,0,0])
+    const file = new File([bytes.slice(0, 2), exif, bytes.slice(2)], 'rotated.jpg', { type: 'image/jpeg' })
+    const output = dataUrlBlob(await compressImage(file, 30000))
+    return imageDimensions(new Uint8Array(await output.arrayBuffer()))
+  })
+  expect(dimensions).toEqual({ width: 400, height: 800 })
 })
 /* global document, File */

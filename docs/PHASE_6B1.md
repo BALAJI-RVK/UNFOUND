@@ -28,6 +28,17 @@ avatars and 150,000 bytes for treasure and discovery images. The trusted
 processor independently validates and strips metadata. Original files never
 leave the device.
 
+Chromium synthetic high-detail image measurements produced the following WebP
+outputs. Real camera photographs vary in compressibility.
+
+| Input | Limit | Output |
+| --- | --- | --- |
+| 4000 × 3000 JPEG | 30,000 bytes | 29,262 bytes, 405 × 304 |
+| 3000 × 4000 PNG | 150,000 bytes | 120,892 bytes, 960 × 1280 |
+| 1920 × 1080 WebP | 150,000 bytes | 134,880 bytes, 960 × 540 |
+
+A separate JPEG EXIF orientation test confirmed the preview rotation.
+
 New categories are Letters, Stories, Art and Objects. Anonymous is a separate
 attribution filter. Historical categories remain stored unchanged. Read models
 map Ceramic, Print and Sculpture to Art, Metalwork to Objects and Books to
