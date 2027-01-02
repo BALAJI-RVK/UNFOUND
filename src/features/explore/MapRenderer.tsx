@@ -34,7 +34,7 @@ function feature(center: LngLat, radius: number, selected = false, id = '') {
 }
 const mapPoint = (t: Treasure) => t.place.mode === 'indoor' ? t.place.buildingPosition : t.place.center
 export function GeographicMap({ treasures, selected, onSelect, onPlace, placement, focusPoint }: MapProps) {
-  const { mode: appMode, ownerLab } = useDemo()
+  const { mode: appMode, ownerLab, guest, proximityChecked } = useDemo()
   const [params] = useSearchParams()
   const style = previewStyle(params.get('mapStyle'), import.meta.env.DEV)
   const container = useRef<HTMLDivElement>(null)
@@ -209,6 +209,7 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
   const radius = placement?.radius ?? selected?.place.radius ?? 30
   const warning = fix && fix.accuracy > radius
   const proximity = fix && selected?.place.mode === 'outdoor' ? zoneDistance(fix.position, selected.place.center, radius, fix.accuracy) : null
+  const mapMessage = guest && !proximityChecked ? '' : location.message
   return <div className="map-canvas geographic-map">
     <div className="libre-canvas" ref={container} aria-label="Geographical map" />
     {failed && <div className="geo-failure" role="alert">Map rendering is unavailable on this device. Use the list or try a WebGL-enabled browser.</div>}
@@ -229,8 +230,8 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
         else if (!location.enabled) location.setEnabled(true)
         else location.startDevice()
       }}><LocateFixed size={19} /></Button>}
-    {!ownerLab && (location.message || warning || proximity) && <div className="geo-status" role="status">
-      {location.message || (warning ? 'Location uncertainty exceeds the search radius.' :
+    {!ownerLab && (mapMessage || warning || proximity) && <div className="geo-status" role="status">
+      {mapMessage || (warning ? 'Location uncertainty exceeds the search radius.' :
         proximity ? `${Math.round(proximity.areaDistance)} m to zone · ${Math.round(proximity.centerDistance)} m to center · ${proximity.status}` : '')}
     </div>}
   </div>

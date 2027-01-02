@@ -45,7 +45,9 @@ do $$ declare z jsonb; pub jsonb; begin
     where x ?| array['point_lon','point_lat','exact_point','discovery_code','room_hint']) then raise exception 'Private data leaked'; end if;
   if public.request_indoor_place('10000000-0000-4000-8000-000000000003','Fictional review','Mezzanine')<>'pending'
     then raise exception 'Request failed'; end if;
-  if not exists(select 1 from public.indoor_place_queue('10000000-0000-4000-8000-000000000003')) then raise exception 'Queue missing'; end if;
+  perform public.request_indoor_place('10000000-0000-4000-8000-000000000003','Fictional review','Mezzanine');
+  if (select count(*) from public.indoor_place_queue('10000000-0000-4000-8000-000000000003'))<>1 then raise exception 'Duplicate request'; end if;
+  insert into result select 'request',x from public.indoor_place_queue('10000000-0000-4000-8000-000000000003') x;
   if public.preview_treasure_zone('10000000-0000-4000-8000-000000000003',1,1,30) is not null then raise exception 'Outside zone accepted'; end if;
   if has_function_privilege('authenticated','public.publish_treasure(uuid,jsonb)','execute') or
     has_function_privilege('authenticated','public.publish_treasure_once_internal(uuid,uuid,jsonb)','execute') then raise exception 'Internal publisher exposed'; end if;
@@ -53,6 +55,8 @@ end $$;
 select set_config('request.jwt.claim.sub','96100000-0000-4000-8000-000000000002',true);
 do $$ declare r jsonb; begin
   if exists(select 1 from public.indoor_place_queue('10000000-0000-4000-8000-000000000003')) then raise exception 'Queue leaked'; end if;
+  begin perform public.review_indoor_place((select (v->>'id')::uuid from result where k='request'),true);
+    raise exception 'Unauthorized review'; exception when raise_exception then if sqlerrm<>'Not authorized' then raise; end if; end;
   begin perform public.publish_treasure_once('10000000-0000-4000-8000-000000000003','96200000-0000-4000-8000-000000000002',
     jsonb_build_object('placement_type','outdoor','zone_preview_id',(select v->>'id' from result where k='preview')));
     raise exception 'Foreign preview accepted'; exception when raise_exception then if sqlerrm<>'Location preview expired' then raise; end if; end;
@@ -60,6 +64,13 @@ do $$ declare r jsonb; begin
   if not (r->>'ok')::boolean then raise exception 'Claim failed'; end if;
   r:=public.claim_treasure((select (v->>'id')::uuid from result where k='publication'),(select v->>'discovery_code' from result where k='publication'));
   if (r->>'ok')::boolean then raise exception 'Duplicate claim accepted'; end if;
+end $$;
+select set_config('request.jwt.claim.sub','96100000-0000-4000-8000-000000000001',true);
+do $$ begin
+  perform public.review_indoor_place((select (v->>'id')::uuid from result where k='request'),true);
+  if not exists(select 1 from public.buildings b join public.building_floors f on f.building_id=b.id
+    where b.campus_id='10000000-0000-4000-8000-000000000003' and b.name='Fictional review' and f.label='Mezzanine')
+    then raise exception 'Approval missing'; end if;
 end $$;
 select set_config('request.jwt.claim.sub','96100000-0000-4000-8000-000000000003',true);
 do $$ begin
