@@ -64,9 +64,7 @@ do $$ declare result jsonb; begin
     perform public.admin_set_membership('40000000-0000-4000-8000-000000000001',
       '20000000-0000-4000-8000-000000000001','verified');
     raise exception 'Self verification unexpectedly allowed';
-  exception when raise_exception then
-    if sqlerrm <> 'Not authorized' then raise; end if;
-  end;
+  exception when insufficient_privilege then null; end;
   begin
     perform public.publish_treasure('40000000-0000-4000-8000-000000000001',
       jsonb_build_object('safe_placement_confirmed',true,'placement_type','outdoor',
@@ -125,8 +123,8 @@ select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003'
 do $$ begin
   if (select count(*) from public.moderation_queue('40000000-0000-4000-8000-000000000001')) <> 1 then
     raise exception 'Admin queue unavailable'; end if;
-  perform public.admin_set_membership('40000000-0000-4000-8000-000000000001',
-    '20000000-0000-4000-8000-000000000002','suspended');
+  perform public.admin_suspend_student('40000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000002');
   perform public.moderate_report((select (x->>'id')::uuid from
     public.moderation_queue('40000000-0000-4000-8000-000000000001') x limit 1),'dismissed','Reviewed test report');
 end $$;
