@@ -38,4 +38,10 @@ Rollback-only hosted SQL tests passed for lifecycle, private projections, unauth
 
 The legacy guest integration suite stopped at its existing safety guard because it would approve fictional geography on the beta project. No bypass was used. Valid guest history is covered by the release-browser mock; live guest access still requires an eligible, approved campus. The lab does not accept guests.
 
-See [the two-person guide](TWO_PERSON_TESTING.md) for physical Android testing. Physical acceptance remains outstanding. Hosted lifecycle and deployment verification are recorded below after verification.
+The hosted two-account Chromium test passed outdoor and indoor publication, map/list visibility, image handling, invalid and grouped valid codes, duplicate denial, creator confirmation and archive updates. Its run-specific accounts, treasures and images were removed. A subsequent inventory found zero Phase 6E test Auth accounts. The existing Phase 6D SQL and Phase 6A rate-limit regressions also passed.
+
+The public beta check passed at 390 and 1440 pixels, including deep links, map modes, denied geolocation, manifest and offline shell. No browser errors were observed. The application release `06941cf` was verified on the canonical Cloudflare hostname. The remaining documentation-only release is verified separately.
+
+The invitation's authorization, single-use redemption and explorer restrictions were tested in a rolled-back database transaction and with browser mocks. A real invitation handoff between two physical devices remains to be checked by the owner. No email delivery is involved.
+
+See [the two-person guide](TWO_PERSON_TESTING.md) for physical Android testing. Physical acceptance remains outstanding.
