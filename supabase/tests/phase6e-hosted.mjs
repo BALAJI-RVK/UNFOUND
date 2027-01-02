@@ -16,7 +16,9 @@ const key = process.env.UNFOUND_TEST_PUBLISHABLE, secret = process.env.UNFOUND_T
 if (!key || !secret?.startsWith('sb_secret_')) throw new Error('Use the approved test wrapper.')
 const opts = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
 const service = createClient(url, secret, opts), run = randomUUID(), execute = promisify(execFile)
-const emails = ['creator', 'finder'].map(n => `unfound-6e-${run}-${n}@example.invalid`)
+delete process.env.UNFOUND_TEST_SECRET
+delete process.env.UNFOUND_TEST_PUBLISHABLE
+const emails = ['creator', 'finder', 'racer'].map(n => `unfound-location-${run}-${n}@example.invalid`)
 const folder = await mkdtemp(join(tmpdir(), 'unfound-6e-')), file = join(folder, 'test.sql')
 let browser, stage = 'setup'
 function good(r) { if (r.error) throw new Error('Operation failed'); return r.data }
@@ -58,7 +60,7 @@ try {
   const ids = accounts.map(a => `'${a.id}'`).join(',')
   await sql(`begin;
     insert into unfound_private.lab_test_identities(user_id,expires_at,explorer_only)
-      select id,now()+interval '4 hours',id='${accounts[1].id}' from auth.users where id in (${ids});
+      select id,now()+interval '4 hours',id<>'${accounts[0].id}' from auth.users where id in (${ids});
     insert into unfound_private.owner_lab_access(user_id) select id from auth.users where id in (${ids});
     insert into public.memberships(user_id,campus_id,status,verified_at) select id,'${lab}','verified',now() from auth.users where id in (${ids}); commit;`)
   stage = 'lab isolation'
@@ -89,61 +91,68 @@ try {
   await page.locator('[data-map-ready=true]').waitFor({ timeout: 60000 })
   const canvas = page.locator('.maplibregl-canvas'), box = await canvas.boundingBox()
   await canvas.tap({ position: { x: box.width / 2 + 30, y: box.height / 2 } })
-  await page.getByText('Search area ready for review.').waitFor()
+  await page.getByText('Validated public search area ready for review.').waitFor()
   const devicePreview = page.waitForResponse(r => r.url().includes('/rpc/preview_treasure_zone') && r.request().method() === 'POST')
   await page.getByRole('button', { name: 'Use My Location' }).click()
   const deviceResponse = await devicePreview
   assert.equal(deviceResponse.status(), 200)
   assert.equal(deviceResponse.request().postDataJSON().p_lon, 0)
-  await page.getByText('Search area ready for review.').waitFor()
+  await page.getByText('Validated public search area ready for review.').waitFor()
   const testPreview = page.waitForResponse(r => r.url().includes('/rpc/preview_treasure_zone') && r.request().method() === 'POST')
   await page.getByRole('button', { name: 'Use Test Location' }).click()
   const testResponse = await testPreview
   assert.equal(testResponse.request().postDataJSON().p_lon, .0002)
-  await page.getByText('Search area ready for review.').waitFor()
+  await page.getByText('Validated public search area ready for review.').waitFor()
   await page.getByRole('slider').fill('45')
-  await page.getByText('Search area ready for review.').waitFor()
+  await page.getByText('Validated public search area ready for review.').waitFor()
   stage = 'outdoor publication and image upload'
   const outdoorCode = await reviewPublish(page)
-  assert.match(outdoorCode, /^[0-9A-F]{32}$/i)
-  stage = 'indoor custom review and publication'
+  assert.match(outdoorCode, /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/)
+  stage = 'unmapped indoor publication'
   await page.goto(origin + '/hide')
   await fillDraft(page, indoorTitle)
   await page.getByRole('button', { name: 'Continue to location' }).click()
   await page.getByRole('button', { name: 'Indoor', exact: true }).click()
-  await page.getByRole('combobox', { name: 'Building' }).fill('Studio')
-  await page.getByRole('option', { name: 'Other Building' }).click()
-  await page.getByLabel('Building name').fill('Fictional annex ' + run.slice(0, 8))
+  await page.getByLabel('Building name').fill('Fictional annex ' + run)
   await page.getByLabel('Floor', { exact: true }).selectOption('other')
   await page.getByLabel('Floor or level name').fill('Mezzanine')
-  await page.getByRole('button', { name: 'Request location review' }).click()
-  await page.getByText('Sent for administrator review.', { exact: false }).waitFor()
-  const buildings = good(await accounts[0].client.from('buildings').select('id,name').eq('campus_id', lab))
-  const studio = buildings.find(b => b.name === 'Fictional Studio'); assert.ok(studio)
-  await page.getByRole('combobox', { name: 'Building' }).fill('Fictional Studio')
-  await page.getByRole('option', { name: 'Fictional Studio' }).click()
-  const floors = good(await accounts[0].client.from('building_floors').select('id,label').eq('building_id', studio.id))
-  await page.getByLabel('Floor', { exact: true }).selectOption(floors.find(f => f.label === 'Floor 12').id)
-  await page.getByLabel('Permitted room (optional)').fill('12 / public reading area')
+  await page.getByLabel('Permitted room or area (optional)').fill('Public reading area')
+  await page.getByLabel('Additional location description (optional)').fill('Beside the fictional noticeboard')
   const indoorCode = await reviewPublish(page)
-  assert.match(indoorCode, /^[0-9A-F]{32}$/i)
+  assert.match(indoorCode, /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/)
+  stage = 'known building publication'
+  const knownTitle = 'Fictional mapped ' + run.slice(0, 8)
+  await page.goto(origin + '/hide'); await fillDraft(page, knownTitle)
+  await page.getByRole('button', { name: 'Continue to location' }).click()
+  await page.getByRole('button', { name: 'Indoor', exact: true }).click()
+  await page.getByLabel('Building name').fill('Fictional Studio')
+  await page.getByLabel('Floor', { exact: true }).selectOption('Floor 12')
+  const knownCode = await reviewPublish(page)
+  assert.match(knownCode, /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/)
   stage = 'map and list visibility'
   const cards = good(await accounts[0].client.rpc('explore_treasures', { p_campus: lab }))
   const outdoor = cards.find(c => c.title === outdoorTitle), indoor = cards.find(c => c.title === indoorTitle)
-  assert.ok(outdoor && indoor && indoor.building_lon != null && indoor.building_lat != null && outdoor.photo_id)
+  const known = cards.find(c => c.title === knownTitle)
+  assert.ok(outdoor && indoor && known && known.building_lon != null && known.building_lat != null && outdoor.photo_id)
+  assert.equal(indoor.building_lon, null); assert.equal(indoor.floor_label, 'Mezzanine')
   for (const card of [outdoor, indoor]) for (const field of ['exact_point','point_lon','point_lat','discovery_code','room_hint']) assert.ok(!(field in card))
   // The public centre is offset from the known fictional test point.
   assert.ok(Math.hypot(outdoor.zone_lon - .0002, outdoor.zone_lat + .0002) * 111000 > 1)
   await page.getByRole('link', { name: 'Return to explore' }).click()
   await page.locator('[data-map-ready=true]').waitFor({ timeout: 60000 })
-  await page.getByRole('button', { name: `Select ${indoorTitle} building` }).waitFor()
-  await page.getByRole('button', { name: `Select ${indoorTitle} building` }).click()
+  await page.getByRole('button', { name: `Select ${knownTitle} building` }).waitFor()
+  await page.getByRole('button', { name: `Select ${knownTitle} building` }).click()
   await page.getByText('Fictional Studio · Floor 12').waitFor()
+  await page.getByText('1 indoor treasure lacks a verified map position').waitFor()
   assert.equal(await page.locator('.mobile-count').innerText(), `${cards.length} active treasures`)
   await page.getByRole('link', { name: 'List', exact: true }).click()
   await page.getByRole('heading', { name: outdoorTitle }).waitFor(); await page.getByRole('heading', { name: indoorTitle }).waitFor()
   stage = 'second-account claims and archive'
   await login(finder, emails[1], accounts[1].password)
+  stage = 'concurrent claims'
+  const racing = await Promise.all(accounts.slice(1).map(a => a.client.rpc('claim_treasure', { p_treasure: known.id, p_code: knownCode })))
+  assert.equal(racing.map(good).filter(r => r.ok).length, 1)
+  stage = 'second-account claims and archive'
   for (const [title, code, card] of [[outdoorTitle, outdoorCode, outdoor], [indoorTitle, indoorCode, indoor]]) {
     await finder.goto(origin + '/treasures/' + card.id)
     await finder.getByRole('link', { name: 'I found it' }).click()
@@ -197,7 +206,9 @@ try {
         delete from unfound_private.moderation_actions where report_id in (select r.id from public.reports r join public.treasures t on t.id=r.treasure_id where t.creator_id in (${ids}) and t.campus_id='${lab}');
         delete from public.reports where treasure_id in (select id from public.treasures where creator_id in (${ids}) and campus_id='${lab}');
         delete from public.claims where treasure_id in (select id from public.treasures where creator_id in (${ids}) and campus_id='${lab}');
-        delete from public.treasures where creator_id in (${ids}) and campus_id='${lab}'; commit;`)
+        delete from public.treasures where creator_id in (${ids}) and campus_id='${lab}';
+        delete from public.building_floors where building_id in (select id from public.buildings where campus_id='${lab}' and name='Fictional annex ${run}');
+        delete from public.buildings where campus_id='${lab}' and name='Fictional annex ${run}'; commit;`)
       const images = await sql(`select id,bucket,object_key from unfound_private.image_uploads where owner_id in (${ids});`, true)
       for (const image of images) good(await service.storage.from(image.bucket).remove([image.object_key]))
       await sql(`begin; update public.profiles set avatar_asset_id=null where user_id in (${ids});

@@ -190,7 +190,7 @@ function GuestClaim() {
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!id || !t || busy) return
-    if (!validDiscoveryCode(code)) { setError('Enter the 32-character code from the treasure. Spaces and hyphens are allowed.'); return }
+    if (!validDiscoveryCode(code)) { setError('Enter the 8-character code or the older 32-character code.'); return }
     setBusy(true); setError('')
     try {
       const result = z.object({ ok: z.literal(true), status: z.enum(['pending', 'confirmed']) }).parse(

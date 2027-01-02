@@ -18,7 +18,7 @@ maplibregl.setWorkerUrl(workerUrl)
 
 export type MapProps = {
   treasures: Treasure[]; selected: Treasure | null; onSelect: (t: Treasure) => void
-  onPlace?: (center: LngLat) => void; placement?: { center: LngLat; radius: number; privatePoint?: LngLat; showZone?: boolean; pinLabel?: string }
+  onPlace?: (center: LngLat) => void; placement?: { center: LngLat; radius: number; privatePoint?: LngLat; showZone?: boolean; provisional?: boolean; pinLabel?: string }
   focusPoint?: LngLat
 }
 type MapView = '2D' | '2.5D'
@@ -130,7 +130,8 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
   }, [ready, focusPoint])
   useEffect(() => {
     if (!ready || !map.current) return
-    const zones = placement ? placement.showZone === false ? [] : [feature(placement.center, placement.radius, true)] :
+    const zones = placement ? placement.showZone === false ? [] : [{ ...feature(placement.center, placement.radius, true),
+      properties: { selected: true, id: '', provisional: !!placement.provisional } }] :
       treasures.filter(t => t.place.mode === 'outdoor').map(t => feature(t.place.center, t.place.radius, t.id === selected?.id, t.id))
     ;(map.current.getSource('zones') as GeoJSONSource).setData({ type: 'FeatureCollection', features: zones })
     const active = placement ? placement.showZone === false ? null : placement : (selected?.place.mode === 'outdoor' ? selected.place : null)

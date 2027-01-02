@@ -11,7 +11,7 @@ const pendingSchema = z.object({
   category: z.enum(categories), difficulty: z.enum(difficulties), anonymous: z.boolean(),
   image: z.string().max(250000), expires: z.number().finite(),
   place: z.object({ mode: z.literal('indoor'), radius: z.number().min(5).max(100),
-    building: z.string(), floor: z.string(), room: z.string().max(100) }),
+    building: z.string(), floor: z.string(), room: z.string().max(100), description: z.string().max(300).optional() }),
 })
 export function readIndoorDraft(user?: string, campus?: string): PendingIndoorDraft | null {
   if (!user || !campus) return null
@@ -31,8 +31,8 @@ export function readIndoorDraft(user?: string, campus?: string): PendingIndoorDr
 export function saveIndoorDraft(user: string, campus: string, saved: PendingIndoorDraft) {
   try {
     // Pending drafts are scoped to this user and campus and never include a hiding point.
-    const { mode, radius, building, floor, room } = saved.draft.place
-    const draft = { ...saved.draft, place: { mode, radius, building, floor, room, center: [0, 0] },
+    const { mode, radius, building, floor, room, description } = saved.draft.place
+    const draft = { ...saved.draft, place: { mode, radius, building, floor, room, description, center: [0, 0] },
       image: /^data:image\/(webp|jpeg|png);base64,/.test(saved.draft.image) ? saved.draft.image : '' }
     localStorage.setItem(key(user, campus), JSON.stringify({ ...saved, draft })); return true
   } catch { return false }

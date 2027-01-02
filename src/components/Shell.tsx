@@ -16,6 +16,8 @@ export function Shell({ guest = false }: { guest?: boolean }) {
   const chrome = ['/explore', '/explore/list', '/archive', '/profile'].includes(pathname)
   return <div className="app-shell">
     {ownerLab && <div className="lab-notice" role="status">Owner test lab · Isolated test environment</div>}
+    {mode === 'live' && account && !ownerLab && !pathname.startsWith('/hide') &&
+      <div className="lab-notice" role="status">{campusName} · Real campus mode</div>}
     {chrome && <header className="topbar">
       <Link to="/explore" className="wordmark">UNFOUND</Link>
       <nav className="desktop-nav" aria-label="Main navigation">

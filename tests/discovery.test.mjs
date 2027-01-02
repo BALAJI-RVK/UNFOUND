@@ -7,6 +7,9 @@ test('discovery codes accept paper grouping and reject malformed input', () => {
   const code = '0123456789abcdef'.repeat(2)
   assert.equal(normalizeDiscoveryCode('01234567 - 89abcdef\n01234567 89abcdef'), code.toUpperCase())
   assert.equal(validDiscoveryCode(code), true)
+  assert.equal(validDiscoveryCode('k7m4-rx 2a'), true)
+  assert.equal(normalizeDiscoveryCode('k7m4-rx 2a'), 'K7M4RX2A')
+  for (const invalid of ['K7M4RX', 'K7M4RXI0', 'K7M4RXO1', 'K7M4RX2!']) assert.equal(validDiscoveryCode(invalid), false)
   for (const invalid of ['', code.slice(1), code + '0', 'Z'.repeat(32)]) {
     assert.equal(validDiscoveryCode(invalid), false)
   }

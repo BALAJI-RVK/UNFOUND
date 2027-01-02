@@ -14,7 +14,6 @@ const treasure = '92000000-0000-4000-8000-000000000001'
 const image = '93000000-0000-4000-8000-000000000001'
 const labHall = '30000000-0000-4000-8000-000000000003'
 const newBuilding = '30000000-0000-4000-8000-000000000009'
-const newFloor = '40000000-0000-4000-8000-000000000009'
 const code = '0123456789abcdef0123456789abcdef'
 let server
 
@@ -62,16 +61,18 @@ async function mockAccount(context, user, state) {
     else if (path.endsWith('/memberships')) json = (state.explorerOnly && user === student ? [lab] : [home, ...(state.allowed[user] ? [lab] : [])])
       .map(campus_id => ({ user_id: user, campus_id, status: 'verified', expires_at: null }))
     else if (action === 'available_campuses') json = (state.explorerOnly && user === student ? [lab] : [home, ...(state.allowed[user] ? [lab] : [])])
-      .map(id => ({ id, name: id === lab ? 'Owner test lab' : 'Campus', university_name: 'Fictional' }))
+      .map(id => ({ id, name: id === lab ? 'Owner test lab' : 'KL University', university_name: 'Fictional' }))
     else if (action === 'campus_access') json = { member: true, admin: user === admin,
-      can_publish: body.p_campus === lab && !(state.explorerOnly && user === student), status: 'verified' }
-    else if (action === 'enter_owner_lab') { state.allowed[admin] = true; json = lab }
+      can_publish: (body.p_campus === lab || !!state.homePublish) && !(state.explorerOnly && user === student), status: 'verified',
+      publish_reason: body.p_campus === home && !state.homePublish ? 'campus_pending' : 'allowed' }
+    else if (action === 'enter_owner_lab') { state.enterCalls = (state.enterCalls ?? 0) + 1; state.allowed[admin] = true; json = lab }
     else if (action === 'set_owner_lab_participant') { state.allowed[student] = body.p_enabled; json = null }
     else if (action === 'owner_lab_inventory') json = card ? [{ id: treasure, title: card.title, state: card.state }] : []
-    else if (path.endsWith('/buildings')) json = [{ id: labHall, name: 'Fictional Lab Hall' },
-      ...(state.createdBuilding ? [{ id: newBuilding, name: state.createdBuilding }] : [])]
+    else if (path.endsWith('/buildings')) json = new URL(request.url()).searchParams.get('campus_id') === 'eq.' + home
+      ? (state.approvedBuilding ? [{ id: newBuilding, name: state.approvedBuilding }] : [])
+      : [{ id: labHall, name: 'Fictional Lab Hall' }]
     else if (path.endsWith('/building_floors')) json = [{ id: '40000000-0000-4000-8000-000000000003', building_id: labHall, label: 'Ground' },
-      ...(state.createdBuilding ? [{ id: newFloor, building_id: newBuilding, label: 'Ground' }] : [])]
+      ...(state.approvedBuilding ? [{ id: '40000000-0000-4000-8000-000000000009', building_id: newBuilding, label: 'Mezzanine' }] : [])]
     else if (action === 'create_owner_lab_building') {
       expect(body.p_lon).toBeDefined(); expect(body.p_lat).toBeDefined()
       state.createdBuilding = body.p_name; json = newBuilding
@@ -90,9 +91,10 @@ async function mockAccount(context, user, state) {
         category: body.p_data.category, difficulty: body.p_data.difficulty, state: 'active',
         expires_at: body.p_data.expires_at, placement_type: body.p_data.placement_type, zone_lon: .0001,
         zone_lat: 0, radius: 30, building_id: body.p_data.building_id ?? null, floor_id: body.p_data.floor_id ?? null,
-        building_name: body.p_data.placement_type === 'indoor' ? body.p_data.building_id === newBuilding ? state.createdBuilding : 'Fictional Lab Hall' : null,
-        floor_label: body.p_data.placement_type === 'indoor' ? 'Ground' : null,
-        building_lon: body.p_data.placement_type === 'indoor' ? 0 : null, building_lat: body.p_data.placement_type === 'indoor' ? .0005 : null,
+        building_name: body.p_data.building_name ?? null, floor_label: body.p_data.floor_label ?? null,
+        indoor_area: body.p_data.indoor_area ?? null, indoor_description: body.p_data.indoor_description ?? null,
+        building_lon: body.p_data.building_name === 'Fictional Lab Hall' ? 0 : null,
+        building_lat: body.p_data.building_name === 'Fictional Lab Hall' ? .0005 : null,
         photo_id: image, creator_name: 'Test Admin', clues: body.p_data.clues }
       json = { id: treasure, discovery_code: code }
     } else if (action === 'claim_treasure') {
@@ -164,9 +166,9 @@ for (const width of [390, 1440]) {
       const box = await canvas.boundingBox()
       const position = { x: box.width / 2, y: box.height / 2 }
       if (width < 600) await canvas.tap({ position }); else await canvas.click({ position })
-      await expect(page.getByText('Search area ready for review.')).toBeVisible()
+      await expect(page.getByText('Validated public search area ready for review.')).toBeVisible()
       await page.getByRole('slider').fill('45')
-      await expect(page.getByText('Search area ready for review.')).toBeVisible()
+      await expect(page.getByText('Validated public search area ready for review.')).toBeVisible()
       await page.getByRole('button', { name: 'Confirm Location' }).click()
       await page.getByRole('button', { name: 'Review Treasure' }).click()
       await page.getByRole('checkbox').check()
@@ -204,10 +206,8 @@ for (const width of [390, 1440]) {
   })
 }
 
-test('indoor review and building marker in the isolated lab', async ({ browser }) => {
-  test.setTimeout(120000)
-  const context = await browser.newContext({ viewport: { width: 390, height: 850 }, hasTouch: true,
-    geolocation: { longitude: 0, latitude: 0, accuracy: 12 }, permissions: ['geolocation'] })
+test('lab accepts unmapped indoor text and lists it without inventing a marker', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 850 }, hasTouch: true })
   const state = { allowed: { [admin]: true }, card: null, claimed: false }
   try {
     await mockAccount(context, admin, state)
@@ -219,81 +219,70 @@ test('indoor review and building marker in the isolated lab', async ({ browser }
     await page.getByLabel('Story').fill('A fictional study in the test building.')
     await page.getByLabel('Field clue 1').fill('Look in the public hall.')
     await page.getByRole('button', { name: 'Continue to location' }).click()
-    await page.getByRole('button', { name: 'Use My Location' }).click()
-    await expect(page.getByText('Search area ready for review.')).toBeVisible()
-    await page.getByRole('button', { name: 'Use Test Location' }).click()
-    await expect(page.getByText('Search area ready for review.')).toBeVisible()
-    const count = state.previewCount, canvas = await page.locator('.maplibregl-canvas').boundingBox()
-    await page.mouse.move(canvas.x + canvas.width * .75, canvas.y + canvas.height * .7)
-    await page.mouse.down(); await page.mouse.move(canvas.x + canvas.width * .45, canvas.y + canvas.height * .7, { steps: 10 }); await page.mouse.up()
-    await page.waitForTimeout(1000)
-    expect(state.previewCount).toBe(count)
     await page.getByRole('button', { name: 'Indoor', exact: true }).click()
-    const selector = page.getByRole('combobox', { name: 'Building' })
-    await selector.fill('Mech')
-    await expect(page.getByText('No matching buildings.', { exact: false })).toBeVisible()
-    await page.getByRole('option', { name: 'Other Building' }).click()
     await page.getByLabel('Building name').fill('Fictional Annex')
     await page.getByLabel('Floor', { exact: true }).selectOption('other')
     await page.getByLabel('Floor or level name').fill('Mezzanine')
-    await page.getByRole('button', { name: 'Place a new fictional building' }).click()
-    const marker = page.locator('.maplibregl-canvas')
-    await expect(page.locator('[data-map-ready=true]')).toBeVisible({ timeout: 30000 })
-    const bounds = await marker.boundingBox()
-    await marker.tap({ position: { x: bounds.width / 2, y: bounds.height / 2 } })
-    await page.getByRole('button', { name: 'Create test building' }).click()
-    await expect(selector).toHaveValue('Fictional Annex')
-    await page.getByLabel('Floor', { exact: true }).selectOption(newFloor)
-    await page.getByLabel('Permitted room (optional)').fill('12 / public reading area')
+    await page.getByLabel('Permitted room or area (optional)').fill('Public reading area')
+    await page.getByLabel('Additional location description (optional)').fill('Beside the noticeboard')
     await page.getByRole('button', { name: 'Confirm Location' }).click()
     await page.getByRole('button', { name: 'Review Treasure' }).click()
-    await expect(page.getByText('Permitted room · 12 / public reading area')).toBeVisible()
+    await expect(page.getByText('Fictional Annex · Mezzanine')).toBeVisible()
     await page.getByRole('checkbox').check()
     await page.getByRole('button', { name: 'Publish Treasure' }).click()
     await expect(page.getByText('Treasure published.')).toBeVisible()
     await page.getByRole('link', { name: 'Return to explore' }).click()
-    await expect(page.getByRole('button', { name: 'Select Fictional indoor study building' })).toBeVisible({ timeout: 30000 })
-    await page.getByRole('button', { name: 'Select Fictional indoor study building' }).click()
-    await expect(page.getByText('Fictional Annex · Ground')).toBeVisible()
-    await expect(page.getByText('1 active treasures')).toBeVisible()
-    await page.getByRole('button', { name: 'Use Test Location' }).click()
-    await expect(page.getByText('Simulated test location', { exact: false })).toBeVisible()
+    await expect(page.getByText('1 indoor treasure lacks a verified map position')).toBeVisible()
     await page.getByRole('link', { name: 'List', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Fictional indoor study' })).toBeVisible()
   } finally { await context.close() }
 })
 
-test('building search supports keyboard and a pending review preserves the draft', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 850 } })
+test('authorized creators can switch modes and retain the lab after refresh', async ({ browser }) => {
+  const context = await browser.newContext()
+  const state = { allowed: { [student]: true }, card: null, claimed: false }
   try {
-    await mockAccount(context, student, { allowed: { [student]: true }, card: null, claimed: false })
+    await mockAccount(context, student, state)
     const page = await context.newPage()
-    await page.goto('http://127.0.0.1:4194/profile')
-    await page.getByRole('button', { name: 'Open test lab' }).click()
-    await page.getByRole('link', { name: 'Hide', exact: true }).first().click()
+    await page.goto('http://127.0.0.1:4194/hide')
+    await page.getByRole('button', { name: 'Open owner test lab' }).click()
+    await expect(page.getByText('Owner test lab · Isolated test environment')).toBeVisible()
+    expect(state.enterCalls ?? 0).toBe(0)
+    await page.reload()
+    await expect(page.getByText('Owner test lab · Isolated test environment')).toBeVisible()
+    await page.getByRole('button', { name: 'Return to real campus' }).click()
+    await expect(page.getByText('KL University · Real campus mode')).toBeVisible()
+  } finally { await context.close() }
+})
+
+test('real campus restrictions are clear and approved locations restore a pending draft', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 850 } })
+  const state = { allowed: {}, card: null, claimed: false }
+  try {
+    await mockAccount(context, student, state)
+    const page = await context.newPage()
+    await page.goto('http://127.0.0.1:4194/hide')
+    await expect(page.getByText('KL University · Real campus mode')).toBeVisible()
+    await expect(page.getByText('Campus geography and placement policy are awaiting approval.', { exact: false })).toBeVisible()
     await page.getByLabel('Title', { exact: true }).fill('Fictional pending draft')
     await page.getByLabel('Story').fill('A fictional story to preserve during review.')
     await page.getByLabel('Field clue 1').fill('Look in the public hall.')
-    await page.getByRole('button', { name: 'Add clue' }).click()
     await page.getByRole('button', { name: 'Continue to location' }).click()
+    await expect(page.getByRole('button', { name: 'Confirm Location' })).toBeDisabled()
     await page.getByRole('button', { name: 'Indoor', exact: true }).click()
-    const building = page.getByRole('combobox', { name: 'Building' })
-    await building.focus()
-    await expect(page.getByRole('option', { name: 'Fictional Lab Hall' })).toBeVisible()
-    await building.fill('Lab')
-    await building.press('ArrowDown'); await building.press('Enter')
-    await expect(building).toHaveValue('Other Building')
     await page.getByLabel('Building name').fill('Fictional pending annex')
     await page.getByLabel('Floor', { exact: true }).selectOption('other')
     await page.getByLabel('Floor or level name').fill('Mezzanine')
-    await page.getByRole('button', { name: 'Request location review' }).click()
-    await expect(page.getByText('Sent for administrator review.', { exact: false })).toBeVisible()
-    await page.goto('http://127.0.0.1:4194/profile')
-    await page.getByRole('button', { name: 'Open test lab' }).click()
-    await page.getByRole('link', { name: 'Hide', exact: true }).first().click()
+    await page.getByRole('button', { name: 'Request placement approval' }).click()
+    await expect(page.getByText('Awaiting administrator review.', { exact: false })).toBeVisible()
+    state.approvedBuilding = 'Fictional pending annex'
+    state.homePublish = true
+    await page.goto('http://127.0.0.1:4194/hide')
     await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Fictional pending draft')
     await page.getByRole('button', { name: 'Continue to location' }).click()
     await expect(page.getByLabel('Building name')).toHaveValue('Fictional pending annex')
     await expect(page.getByLabel('Floor or level name')).toHaveValue('Mezzanine')
+    await expect(page.getByText('Building and floor approved for placement.', { exact: false })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Confirm Location' })).toBeEnabled()
   } finally { await context.close() }
 })

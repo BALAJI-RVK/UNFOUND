@@ -7,7 +7,7 @@ export function DiscoveryCodeInput({ value, onChange }: { value: string; onChang
   return <><p>Enter the code attached to the physical treasure you found.</p>
     <Field label="Discovery code" value={value} onChange={e => onChange(e.target.value)} required
       autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={80} />
-    <p className="muted">You can paste the code. Spaces and hyphens are accepted.</p></>
+    <p className="muted">Enter the 8-character code or an older 32-character code. Letter case, spaces and hyphens are ignored.</p></>
 }
 export function DiscoveryCodeCard({ code, demo = false }: { code: string; demo?: boolean }) {
   const [copied, setCopied] = useState(false), [error, setError] = useState('')
@@ -18,7 +18,7 @@ export function DiscoveryCodeCard({ code, demo = false }: { code: string; demo?:
   return <section className="outlined discovery-code-card" aria-label="Your discovery code">
     <h2>Attach this code to your treasure</h2>
     <p>Write it on a small piece of paper and place it with your hidden object. Whoever finds it can enter the code on UNFOUND to confirm their discovery.</p>
-    <p className="code-note">{demo ? code : code.match(/.{1,8}/g)?.join(' ') ?? code}</p>
+    <p className="code-note">{demo || code.length === 8 ? code : code.match(/.{1,8}/g)?.join(' ') ?? code}</p>
     <Button variant="secondary" onClick={() => void copy()}><Copy size={16} /> Copy Code</Button>
     {copied && <p role="status">Code copied.</p>}<ErrorMessage>{error}</ErrorMessage>
     <p className="muted">{demo ? 'This fictional code is for demo mode.' :

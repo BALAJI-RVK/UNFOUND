@@ -232,7 +232,7 @@ function IndoorReview({ campus }: { campus: string }) {
   const queue = useQuery({ queryKey: ['live', live.session?.user.id, 'indoor-review', campus],
     queryFn: () => live.backend.moderation.placeQueue(campus) })
   async function review(id: string, approve: boolean) {
-    try { await live.backend.moderation.reviewPlace(id, approve); await queue.refetch() }
+    try { await live.backend.moderation.reviewPlace(id, approve); await live.refresh(); await queue.refetch() }
     catch { setError('Review failed. Try again.') }
   }
   return <section><h2>Indoor location requests</h2><p className="muted">Verify the building and level independently before approval. Map positions require separate verification.</p>
@@ -241,5 +241,37 @@ function IndoorReview({ campus }: { campus: string }) {
       <div className="chips">{[true, false].map(approve => <ConfirmAction key={String(approve)} label={approve ? 'Approve location' : 'Reject location'}
         title={approve ? 'Approve verified location?' : 'Reject location?'} description="Confirm this review decision."
         action={() => review(r.id, approve)} />)}</div></article>)}
-    {queue.isSuccess && !queue.data.length && <p>No pending location requests.</p>}<ErrorMessage>{error}</ErrorMessage></section>
+    {queue.isSuccess && !queue.data.length && <p>No pending location requests.</p>}<ErrorMessage>{error}</ErrorMessage>
+    <BuildingLocationReview campus={campus} /></section>
+}
+
+function BuildingLocationReview({ campus }: { campus: string }) {
+  const live = useLive(), [building, setBuilding] = useState(''), [lon, setLon] = useState(''), [lat, setLat] = useState('')
+  const [source, setSource] = useState(''), [verified, setVerified] = useState(false), [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    if (!verified || !building || !lon.trim() || !lat.trim() || busy) return
+    const x = Number(lon), y = Number(lat)
+    if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 180 || Math.abs(y) > 90) {
+      setMessage('Enter valid longitude and latitude.'); return
+    }
+    setBusy(true); setMessage('')
+    try {
+      await live.backend.moderation.associateBuilding(campus, building, x, y, source)
+      await live.refresh(); setVerified(false); setMessage('Verified building position saved.')
+    } catch { setMessage('Position could not be saved. Check authorization and the approved campus boundary.') }
+    finally { setBusy(false) }
+  }
+  return <form className="form-stack" onSubmit={save}><h3>Associate a verified map position</h3>
+    <p className="muted">Placement approval and map verification are separate. Use independently verified coordinates for an approved building.</p>
+    <label className="field">Approved building<select value={building} onChange={e => setBuilding(e.target.value)} required>
+      <option value="">Select building</option>{live.names.buildings.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+    <Field label="Longitude" type="number" step="any" value={lon} onChange={e => setLon(e.target.value)} required />
+    <Field label="Latitude" type="number" step="any" value={lat} onChange={e => setLat(e.target.value)} required />
+    <Field label="Verification source" value={source} minLength={3} maxLength={500} onChange={e => setSource(e.target.value)} required />
+    <label className="check-row"><input type="checkbox" checked={verified} onChange={e => setVerified(e.target.checked)} /> I independently verified this building position</label>
+    <Button type="submit" variant="secondary" disabled={!verified || busy}>Save verified position</Button>
+    {message && <p role="status">{message}</p>}
+  </form>
 }

@@ -16,9 +16,10 @@ export type TreasureInput = {
   clues: string[]
   photo_id?: string
   requires_confirmation?: boolean
+  discovery_code_version?: 2
 } & (
   | { placement_type: 'outdoor'; zone_preview_id: string }
-  | { placement_type: 'indoor'; building_id: string; floor_id: string; room_hint?: string }
+  | { placement_type: 'indoor'; building_name: string; floor_label: string; indoor_area?: string; indoor_description?: string }
 )
 export type TreasureListing = {
   id: string; title: string; description: string; category: TreasureCategory
@@ -115,6 +116,7 @@ export function createBackendServices(client: Client) {
         const value = await checked(client.rpc('preview_treasure_zone', { p_campus: campus, p_lon: point[0], p_lat: point[1], p_radius: radius }))
         if (!value) return null
         const result = object(value)
+        if (typeof result.error === 'string') throw new Error('location:' + result.error)
         if (typeof result.id !== 'string' || typeof result.lon !== 'number' || typeof result.lat !== 'number' || typeof result.radius !== 'number') throw new Error('Unexpected location preview')
         return { id: result.id, center: [result.lon, result.lat] as [number, number], radius: result.radius }
       },
@@ -160,6 +162,8 @@ export function createBackendServices(client: Client) {
       requestPlace: (campus: string, building: string, floor: string) => checked(client.rpc('request_indoor_place', { p_campus: campus, p_building: building, p_floor: floor })),
       placeQueue: async (campus: string) => records<{ id: string; building: string; floor: string }>(await checked(client.rpc('indoor_place_queue', { p_campus: campus }))),
       reviewPlace: (id: string, approve: boolean) => checked(client.rpc('review_indoor_place', { p_id: id, p_approve: approve })),
+      associateBuilding: (campus: string, building: string, lon: number, lat: number, source: string) =>
+        checked(client.rpc('associate_building_location', { p_campus: campus, p_building: building, p_lon: lon, p_lat: lat, p_source: source })),
       report: (id: string, reason: 'safety' | 'missing' | 'privacy' | 'abuse' | 'other', details = '') =>
         checked(client.rpc('report_treasure', { p_treasure: id, p_reason: reason, p_details: details })),
       queue: async (campus: string) => records<{

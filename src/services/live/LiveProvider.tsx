@@ -16,7 +16,7 @@ type Campus = { id: string; name: string; university_name: string }
 type LiveState = {
   backend: Backend; session: Session | null; campus: Campus | undefined; campuses: Campus[]
   selectCampus: (id: string) => void; names: LocationNames; admin: boolean; canPublish: boolean
-  member: boolean; accessStatus: string | null; avatar: string | undefined
+  member: boolean; accessStatus: string | null; publishReason: string | undefined; avatar: string | undefined
   authReady: boolean; stats: { created: number; discovered: number }
   claimStatuses: Record<string, string>; hasMore: boolean; loadingMore: boolean; loadMore: () => void
   refresh: () => Promise<void>; publication: { id: string; code: string } | null
@@ -37,6 +37,10 @@ const disabledService: TreasureService = {
 }
 const emptyNames: LocationNames = { buildings: [], floors: [] }
 const empty: Snapshot = { account: null, treasures: [], claims: [], reports: [], credit: true }
+const campusPreference = (user: string) => `unfound.campus-mode.${user}`
+function savedCampus(user: string) {
+  try { return sessionStorage.getItem(campusPreference(user)) } catch { return null }
+}
 
 export function LiveProvider({ children }: { children: ReactNode }) {
   const client = useMemo(() => getSupabaseClient(), [])
@@ -71,8 +75,12 @@ function ConnectedProvider({ backend, children }: {
     const subscription = backend.auth.subscribe((_event, next) => {
       const id = next?.user.id ?? null
       if (identity.current !== id) {
-        if (identity.current) queryClient.clear()
-        setPublication(null); setChoice(null)
+        if (identity.current) {
+          queryClient.clear()
+          try { sessionStorage.removeItem(campusPreference(identity.current)) } catch { /* Storage unavailable. */ }
+        }
+        const saved = id ? savedCampus(id) : null
+        setPublication(null); setChoice(id && saved ? { user: id, id: saved } : null)
         identity.current = id
       }
       setSession(next); setReady(true)
@@ -87,7 +95,8 @@ function ConnectedProvider({ backend, children }: {
   const validMemberships = memberships.data?.filter(m => m.user_id === uid && m.status === 'verified' &&
     (!m.expires_at || Date.parse(m.expires_at) > now))
   const membership = validMemberships?.find(m => m.campus_id !== ownerLabId) ?? validMemberships?.[0]
-  const campusId = choice && choice.user === uid ? choice.id : membership?.campus_id ?? memberships.data?.[0]?.campus_id
+  const campusId = choice && choice.user === uid && (!campuses.isSuccess || campuses.data?.some(c => c.id === choice.id))
+    ? choice.id : membership?.campus_id ?? memberships.data?.[0]?.campus_id
   const campus = campuses.data?.find(c => c.id === campusId)
   useEffect(() => {
     setPaused(campusId === ownerLabId)
@@ -113,6 +122,7 @@ function ConnectedProvider({ backend, children }: {
   const campusData = member && !publicRoute && !membershipRoute
   const locations = useQuery({
     queryKey: key('locations', campusId), enabled: campusData,
+    refetchInterval: pathname.startsWith('/hide') ? 15_000 : false, refetchOnWindowFocus: 'always',
     queryFn: async () => {
       const [buildings, floors] = await Promise.all([backend.memberships.buildings(campusId!), backend.memberships.floors()])
       return { buildings, floors } as LocationNames
@@ -174,13 +184,17 @@ function ConnectedProvider({ backend, children }: {
   const live: LiveState = {
     backend, session, campus, campuses: campuses.data ?? [], names, admin: access.data?.admin ?? false,
     canPublish: access.data?.can_publish ?? false, member, accessStatus: access.data?.status ?? null,
+    publishReason: access.data?.publish_reason,
     avatar: profile.data?.avatar_asset_id ? urls.get(profile.data.avatar_asset_id) : undefined,
     authReady: ready && (!uid || !!profile.data && memberships.isSuccess && campuses.isSuccess && (!campusId || access.isSuccess)),
     stats: stats.data ?? { created: 0, discovered: 0 },
     claimStatuses: Object.fromEntries(cards.filter(c => c.my_claim_status).map(c => [c.id, c.my_claim_status!])),
     hasMore: collection.hasNextPage, loadingMore: collection.isFetchingNextPage,
     loadMore: () => { void collection.fetchNextPage() },
-    selectCampus: id => { if (uid) { setPublication(null); setChoice({ user: uid, id }) } },
+    selectCampus: id => { if (uid) {
+      setPublication(null); setChoice({ user: uid, id })
+      try { sessionStorage.setItem(campusPreference(uid), id) } catch { /* Storage unavailable. */ }
+    } },
     refresh, publication, setPublication,
   }
   const loading = !ready || !!uid && (!profile.data || !memberships.isSuccess || !campuses.isSuccess ||

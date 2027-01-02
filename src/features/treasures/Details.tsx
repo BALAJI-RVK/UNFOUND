@@ -48,7 +48,8 @@ export function Details({ reportContent }: { reportContent?: ReactNode }) {
     <div className="facts"><div>Distance to zone<strong>{proximity ? `~${Math.round(proximity.areaDistance)} m` : 'Unavailable'}</strong></div><div>Search radius<strong>{t.place.mode === 'outdoor' ? `${t.place.radius} m zone` : 'Indoor'}</strong></div>
       <div>Environment<strong>{t.place.mode === 'outdoor' ? 'Outdoor' : t.place.building}</strong></div></div>
     {proximity && <p className="muted">{mode === 'simulated' ? 'Simulated' : 'Device'} location · ~{Math.round(proximity.centerDistance)} m to zone center</p>}
-    {t.place.mode === 'indoor' && <p>Floor {t.place.floor}{t.place.room ? ` · ${t.place.room}` : ''}</p>}
+    {t.place.mode === 'indoor' && <p>{t.place.floor}{t.place.room ? ` · ${t.place.room}` : ''}</p>}
+    {t.place.mode === 'indoor' && t.place.description && <p>{t.place.description}</p>}
     <h2>Story</h2><p>{t.story}</p><h2>Field clues</h2>
     {t.clues.map((clue, i) => <p className="outlined" key={i}><span className="accent">0{i + 1}</span> &nbsp; {clue}</p>)}
   </Screen>
