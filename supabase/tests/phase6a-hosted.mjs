@@ -78,7 +78,7 @@ try {
   await visitor.getByLabel('Full name').fill('Fictional Beta Creator')
   await visitor.getByLabel('University student ID').fill('TEST-' + run.slice(0, 8))
   await visitor.getByLabel('My university email follows a different format').check()
-  await visitor.getByLabel('University email').fill(emails[2])
+  await visitor.getByLabel('University email', { exact: true }).fill(emails[2])
   await visitor.getByRole('button', { name: 'Submit request' }).click()
   await visitor.getByText('If eligible, your request will be reviewed.', { exact: false }).waitFor()
   const moved = await sql(`with moved as (
