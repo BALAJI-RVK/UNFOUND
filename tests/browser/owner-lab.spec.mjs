@@ -66,7 +66,10 @@ async function mockAccount(context, user, state) {
     else if (action === 'owner_lab_inventory') json = card ? [{ id: treasure, title: card.title, state: card.state }] : []
     else if (path.endsWith('/buildings')) json = [{ id: '30000000-0000-4000-8000-000000000003', name: 'Fictional Lab Hall' }]
     else if (path.endsWith('/building_floors')) json = [{ id: '40000000-0000-4000-8000-000000000003', building_id: '30000000-0000-4000-8000-000000000003', label: 'Ground' }]
-    else if (action === 'preview_treasure_zone') json = { id: '94000000-0000-4000-8000-000000000001', lon: body.p_lon + .0001, lat: body.p_lat, radius: body.p_radius }
+    else if (action === 'preview_treasure_zone') {
+      state.previewCount = (state.previewCount ?? 0) + 1
+      json = { id: '94000000-0000-4000-8000-000000000001', lon: body.p_lon + .0001, lat: body.p_lat, radius: body.p_radius }
+    }
     else if (action === 'request_indoor_place') json = 'pending'
     else if (action === 'campus_stats') json = { created: state.card && user === admin ? 1 : 0, discovered: state.claimed && user === student ? 1 : 0 }
     else if (action === 'explore_treasures') json = card && card.state === 'active' ? [card] : []
@@ -170,6 +173,11 @@ test('indoor review and building marker in the isolated lab', async ({ browser }
     await expect(page.getByText('Search area ready for review.')).toBeVisible()
     await page.getByRole('button', { name: 'Use Test Location' }).click()
     await expect(page.getByText('Search area ready for review.')).toBeVisible()
+    const count = state.previewCount, canvas = await page.locator('.maplibregl-canvas').boundingBox()
+    await page.mouse.move(canvas.x + canvas.width * .75, canvas.y + canvas.height * .7)
+    await page.mouse.down(); await page.mouse.move(canvas.x + canvas.width * .45, canvas.y + canvas.height * .7, { steps: 10 }); await page.mouse.up()
+    await page.waitForTimeout(1000)
+    expect(state.previewCount).toBe(count)
     await page.getByRole('button', { name: 'Indoor', exact: true }).click()
     await page.getByLabel('Search buildings').fill('Lab')
     await page.getByLabel('Building', { exact: true }).selectOption('other')
