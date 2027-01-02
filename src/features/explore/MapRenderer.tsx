@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { mapStyle, previewStyle } from '../../geo/map-styles'
 import * as maplibregl from 'maplibre-gl'
@@ -8,8 +8,8 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { LocateFixed } from 'lucide-react'
 import { Button } from '../../components/ui'
 import { mapBounds, simulatedPosition } from '../../geo/campus'
-import { ownerLabBounds } from '../../geo/owner-lab'
-import { circle, zoneDistance, type LngLat } from '../../geo/geometry'
+import { ownerLabBounds, ownerLabTestPosition } from '../../geo/owner-lab'
+import { circle, destination, zoneDistance, type LngLat } from '../../geo/geometry'
 import { useGeolocation } from '../../geo/location'
 import type { Treasure } from '../../demo/store'
 import { useDemo } from '../../demo/context'
@@ -18,7 +18,8 @@ maplibregl.setWorkerUrl(workerUrl)
 
 export type MapProps = {
   treasures: Treasure[]; selected: Treasure | null; onSelect: (t: Treasure) => void
-  onPlace?: (center: LngLat) => void; placement?: { center: LngLat; radius: number; privatePoint?: LngLat }
+  onPlace?: (center: LngLat) => void; placement?: { center: LngLat; radius: number; privatePoint?: LngLat; showZone?: boolean }
+  focusPoint?: LngLat
 }
 type MapView = '2D' | '2.5D'
 const preferenceKey = 'unfound.map-view'
@@ -31,7 +32,8 @@ function saveView(view: MapView) {
 function feature(center: LngLat, radius: number, selected = false, id = '') {
   return { type: 'Feature' as const, properties: { selected, id }, geometry: circle(center, radius) }
 }
-export function GeographicMap({ treasures, selected, onSelect, onPlace, placement }: MapProps) {
+const mapPoint = (t: Treasure) => t.place.mode === 'indoor' ? t.place.buildingPosition : t.place.center
+export function GeographicMap({ treasures, selected, onSelect, onPlace, placement, focusPoint }: MapProps) {
   const { mode: appMode, ownerLab } = useDemo()
   const [params] = useSearchParams()
   const style = previewStyle(params.get('mapStyle'), import.meta.env.DEV)
@@ -40,16 +42,18 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
   const placeCallback = useRef(onPlace)
   const selection = useRef({ treasures, onSelect, selected })
   const markerGroups = useRef<{ button: HTMLButtonElement; ids: string[] }[]>([])
-  const initialCenter = useRef(placement?.center ?? selected?.place.center ?? (ownerLab ? [0, 0] : simulatedPosition))
+  const initialCenter = useRef(placement?.center ?? (selected && mapPoint(selected)) ?? (ownerLab ? [0, 0] : simulatedPosition))
   const initialPlacement = useRef(Boolean(placement))
   const selectedId = useRef(selected?.id)
   const [loaded, setLoaded] = useState(false), [failed, setFailed] = useState(false)
   const [view, setView] = useState<MapView>(savedView), [viewMessage, setViewMessage] = useState('')
+  const [testPosition, setTestPosition] = useState<LngLat | null>(null)
   const viewRef = useRef(view)
   const ready = loaded
   const location = useGeolocation()
   const { mode } = location
-  const fix = ownerLab ? null : location.fix
+  const fix = useMemo(() => ownerLab ? testPosition && { position: testPosition, accuracy: 12, timestamp: 0 } : location.fix,
+    [ownerLab, testPosition, location.fix])
   useEffect(() => { placeCallback.current = onPlace }, [onPlace])
   useEffect(() => { selection.current = { treasures, onSelect, selected } }, [treasures, onSelect, selected])
   useEffect(() => {
@@ -117,15 +121,19 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
   useEffect(() => {
     if (!ready || !map.current || selectedId.current === selected?.id) return
     selectedId.current = selected?.id
-    if (selected?.place.mode === 'outdoor') map.current.easeTo({ center: selected.place.center,
+    const point = selected && mapPoint(selected)
+    if (point) map.current.easeTo({ center: point,
       duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300 })
   }, [ready, selected])
   useEffect(() => {
+    if (ready && focusPoint) map.current?.easeTo({ center: focusPoint, duration: 0 })
+  }, [ready, focusPoint])
+  useEffect(() => {
     if (!ready || !map.current) return
-    const zones = placement ? [feature(placement.center, placement.radius, true)] :
+    const zones = placement ? placement.showZone === false ? [] : [feature(placement.center, placement.radius, true)] :
       treasures.filter(t => t.place.mode === 'outdoor').map(t => feature(t.place.center, t.place.radius, t.id === selected?.id, t.id))
     ;(map.current.getSource('zones') as GeoJSONSource).setData({ type: 'FeatureCollection', features: zones })
-    const active = placement ?? (selected?.place.mode === 'outdoor' ? selected.place : null)
+    const active = placement ? placement.showZone === false ? null : placement : (selected?.place.mode === 'outdoor' ? selected.place : null)
     ;(map.current.getSource('halo') as GeoJSONSource).setData({ type: 'FeatureCollection',
       features: active ? [feature(active.center, active.radius * 1.2)] : [] })
   }, [ready, treasures, selected, placement])
@@ -141,9 +149,11 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
     function renderMarkers() {
       markers.forEach(m => m.remove()); markers = []; markerGroups.current = []
       const groups: { point: { x: number; y: number }; items: Treasure[] }[] = []
-      for (const t of treasures.filter(t => t.place.mode === 'outdoor')) {
-        const point = current.project(t.place.center)
-        const group = groups.find(g => Math.hypot(g.point.x - point.x, g.point.y - point.y) < 36)
+      for (const t of treasures) {
+        const position = mapPoint(t)
+        if (!position) continue
+        const point = current.project(position)
+        const group = groups.find(g => g.items[0].place.mode === t.place.mode && Math.hypot(g.point.x - point.x, g.point.y - point.y) < 36)
         if (group) group.items.push(t)
         else groups.push({ point, items: [t] })
       }
@@ -151,10 +161,11 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
       const t = items[0]
       const button = document.createElement('button')
       const ids = items.map(x => x.id)
-      button.className = 'geo-marker' + (ids.includes(selection.current.selected?.id ?? '') ? ' selected' : '')
-      button.setAttribute('aria-label', items.length > 1 ? `Select next of ${items.length} overlapping search zones` : `Select ${t.title} search zone`)
-      const image = document.createElement('img')
-      image.src = t.image; image.alt = ''; image.decoding = 'async'; button.append(image)
+      const indoor = t.place.mode === 'indoor'
+      button.className = 'geo-marker' + (indoor ? ' indoor-marker' : '') + (ids.includes(selection.current.selected?.id ?? '') ? ' selected' : '')
+      button.setAttribute('aria-label', items.length > 1 ? `Select next of ${items.length} ${indoor ? 'indoor treasures' : 'overlapping search zones'}` : `Select ${t.title} ${indoor ? 'building' : 'search zone'}`)
+      if (indoor) { const icon = document.createElement('span'); icon.textContent = '▦'; icon.setAttribute('aria-hidden', 'true'); button.append(icon) }
+      else { const image = document.createElement('img'); image.src = t.image; image.alt = ''; image.decoding = 'async'; button.append(image) }
       if (items.length > 1) { const count = document.createElement('span'); count.className = 'marker-count'; count.textContent = String(items.length); button.append(count) }
       button.addEventListener('click', e => {
         e.stopPropagation()
@@ -162,7 +173,7 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
         selection.current.onSelect(items[(i + 1) % items.length])
       })
       markerGroups.current.push({ button, ids })
-      markers.push(new maplibregl.Marker({ element: button, offset: [0, -18] }).setLngLat(t.place.center).addTo(current))
+      markers.push(new maplibregl.Marker({ element: button, offset: [0, -18] }).setLngLat(mapPoint(t)!).addTo(current))
       }
     }
     renderMarkers(); current.on('moveend', renderMarkers)
@@ -174,16 +185,25 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
   useEffect(() => {
     if (!ready || !map.current || !fix) return
     const element = document.createElement('span')
-    element.className = 'geo-position'; element.setAttribute('aria-label', `${mode} location, accuracy ${Math.round(fix.accuracy)} meters`)
+    element.className = 'geo-position'; element.setAttribute('aria-label', `${ownerLab ? 'Simulated test' : mode} location, accuracy ${Math.round(fix.accuracy)} meters`)
     const marker = new maplibregl.Marker({ element }).setLngLat(fix.position).addTo(map.current)
     return () => { marker.remove() }
-  }, [ready, fix, mode])
+  }, [ready, fix, mode, ownerLab])
   useEffect(() => {
     if (!ready || !map.current || !placement?.privatePoint) return
-    const element = document.createElement('span')
+    const element = document.createElement('button')
+    element.type = 'button'
     element.className = 'geo-position private-position'
-    element.setAttribute('aria-label', 'Private hiding point')
-    const marker = new maplibregl.Marker({ element }).setLngLat(placement.privatePoint).addTo(map.current)
+    element.setAttribute('aria-label', 'Move hiding pin with arrow keys')
+    const marker = new maplibregl.Marker({ element, draggable: true }).setLngLat(placement.privatePoint).addTo(map.current)
+    const update = () => { const p = marker.getLngLat(); placeCallback.current?.([p.lng, p.lat]) }
+    marker.on('dragend', update)
+    element.addEventListener('click', e => e.stopPropagation())
+    element.addEventListener('keydown', e => {
+      const bearing = ({ ArrowUp: 0, ArrowRight: 90, ArrowDown: 180, ArrowLeft: 270 } as Record<string, number>)[e.key]
+      if (bearing === undefined) return
+      e.preventDefault(); const p = marker.getLngLat(); marker.setLngLat(destination([p.lng, p.lat], 1, bearing)); update()
+    })
     return () => { marker.remove() }
   }, [ready, placement?.privatePoint])
   const radius = placement?.radius ?? selected?.place.radius ?? 30
@@ -192,14 +212,17 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
   return <div className="map-canvas geographic-map">
     <div className="libre-canvas" ref={container} aria-label="Geographical map" />
     {failed && <div className="geo-failure" role="alert">Map rendering is unavailable on this device. Use the list or try a WebGL-enabled browser.</div>}
-    <div className="map-view-control" role="group" aria-label="Map view">
+    {!placement && <div className="map-view-control" role="group" aria-label="Map view">
       {(['2D', '2.5D'] as const).map(v => <button key={v} aria-pressed={view === v} onClick={() => {
         viewRef.current = v; setView(v); saveView(v); setViewMessage('')
       }}>{v}</button>)}
-    </div>
+    </div>}
     {viewMessage && <div className="map-view-message" role="status">{viewMessage}</div>}
-    <div className="geo-map-label"><span>{ownerLab ? 'Synthetic test map' : appMode === 'demo' ? 'Provisional campus map' : 'Local map coverage'}</span><small>{ownerLab ? 'No device location' : mode === 'simulated' ? 'Simulated location' : mode === 'device' ? 'Device location' : 'Location off'}{fix ? ` · ±${Math.round(fix.accuracy)} m` : ''}</small></div>
-    {!ownerLab && <Button variant="secondary" className="geo-locate" aria-label={fix ? 'Center on my location' : 'Enable location'}
+    <div className="geo-map-label"><span>{ownerLab ? 'Synthetic test map' : appMode === 'demo' ? 'Provisional campus map' : 'Local map coverage'}</span><small>{ownerLab ? testPosition ? 'Simulated test location' : 'Device location off' : mode === 'simulated' ? 'Simulated location' : mode === 'device' ? 'Device location' : 'Location off'}{fix ? ` · ±${Math.round(fix.accuracy)} m` : ''}</small></div>
+    {ownerLab && <button className="test-locate" type="button" onClick={() => {
+      setTestPosition([...ownerLabTestPosition]); map.current?.easeTo({ center: ownerLabTestPosition, duration: 0 }); onPlace?.([...ownerLabTestPosition])
+    }}><LocateFixed size={16} /> Use Test Location</button>}
+    {!ownerLab && !placement && <Button variant="secondary" className="geo-locate" aria-label={fix ? 'Center on my location' : 'Enable location'}
       title={fix ? 'Center on my location' : 'Enable location'} onClick={() => {
         if (fix) map.current?.easeTo({ center: fix.position, duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 400 })
         else if (appMode === 'demo') location.simulate()

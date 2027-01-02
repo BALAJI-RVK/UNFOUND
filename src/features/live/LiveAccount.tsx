@@ -190,7 +190,7 @@ export function LiveProfile() {
 export function LiveModeration() {
   const live = useLive(), { search } = useLocation()
   const requestedTab = new URLSearchParams(search).get('tab')
-  const [tab, setTab] = useState<'reports' | 'onboarding'>(requestedTab && requestedTab !== 'reports' ? 'onboarding' : 'reports')
+  const [tab, setTab] = useState<'reports' | 'onboarding' | 'places'>(requestedTab && requestedTab !== 'reports' ? 'onboarding' : 'reports')
   const [error, setError] = useState(''), [busy, setBusy] = useState(false), [notice, setNotice] = useState('')
   const uid = live.session?.user.id, campus = live.campus?.id
   const reports = useQuery({ queryKey: ['live', uid, 'reports', campus],
@@ -203,8 +203,9 @@ export function LiveModeration() {
   if (!live.admin || !campus) return <Screen title="Moderation" back="/profile"><p role="alert">Administrator access required.</p></Screen>
   return <Screen title="Moderation" back="/profile"><div className="chips">
     <Button variant={tab === 'reports' ? 'primary' : 'secondary'} onClick={() => setTab('reports')}>Reports</Button>
-    <Button variant={tab === 'onboarding' ? 'primary' : 'secondary'} onClick={() => setTab('onboarding')}>Student access</Button></div>
-    {tab === 'onboarding' && uid && live.session ? <LiveOnboarding campus={campus} user={uid} jwt={live.session.access_token}
+    <Button variant={tab === 'onboarding' ? 'primary' : 'secondary'} onClick={() => setTab('onboarding')}>Student access</Button>
+    <Button variant={tab === 'places' ? 'primary' : 'secondary'} onClick={() => setTab('places')}>Indoor locations</Button></div>
+    {tab === 'places' ? <IndoorReview campus={campus} /> : tab === 'onboarding' && uid && live.session ? <LiveOnboarding campus={campus} user={uid} jwt={live.session.access_token}
       initialTab={requestedTab === 'invite' || requestedTab === 'students' ? requestedTab : 'requests'} /> : <>
     <ErrorMessage>{error}</ErrorMessage>
     {notice && <p role="status">{notice}</p>}
@@ -224,4 +225,21 @@ export function LiveModeration() {
       <p role="status">No pending items.</p>}
     </>}
   </Screen>
+}
+
+function IndoorReview({ campus }: { campus: string }) {
+  const live = useLive(), [error, setError] = useState('')
+  const queue = useQuery({ queryKey: ['live', live.session?.user.id, 'indoor-review', campus],
+    queryFn: () => live.backend.moderation.placeQueue(campus) })
+  async function review(id: string, approve: boolean) {
+    try { await live.backend.moderation.reviewPlace(id, approve); await queue.refetch() }
+    catch { setError('Review failed. Try again.') }
+  }
+  return <section><h2>Indoor location requests</h2><p className="muted">Verify the building and level independently before approval. Map positions require separate verification.</p>
+    {queue.isPending && <p role="status">Loading requests…</p>}{queue.error && <ErrorMessage>Unable to load requests.</ErrorMessage>}
+    {queue.data?.map(r => <article className="outlined management-card" key={r.id}><strong>{r.building}</strong><p>{r.floor}</p>
+      <div className="chips">{[true, false].map(approve => <ConfirmAction key={String(approve)} label={approve ? 'Approve location' : 'Reject location'}
+        title={approve ? 'Approve verified location?' : 'Reject location?'} description="Confirm this review decision."
+        action={() => review(r.id, approve)} />)}</div></article>)}
+    {queue.isSuccess && !queue.data.length && <p>No pending location requests.</p>}<ErrorMessage>{error}</ErrorMessage></section>
 }

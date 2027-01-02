@@ -10,9 +10,9 @@ test('publication reveals the code only to the calling creator', async () => {
       return { data: { id: 'treasure', discovery_code: 'fictional-code' }, error: null }
     },
   })
-  const result = await services.treasures.publish('campus', { title: 'Letter' })
+  const result = await services.treasures.publishOnce('campus', 'request', { title: 'Letter' })
   assert.deepEqual(result, { id: 'treasure', discoveryCode: 'fictional-code' })
-  assert.equal(calls[0].name, 'publish_treasure')
+  assert.equal(calls[0].name, 'publish_treasure_once')
   assert.equal(calls[0].args.p_campus, 'campus')
 })
 

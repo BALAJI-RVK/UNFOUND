@@ -64,6 +64,10 @@ async function mockAccount(context, user, state) {
     else if (action === 'enter_owner_lab') { state.allowed[admin] = true; json = lab }
     else if (action === 'set_owner_lab_participant') { state.allowed[student] = body.p_enabled; json = null }
     else if (action === 'owner_lab_inventory') json = card ? [{ id: treasure, title: card.title, state: card.state }] : []
+    else if (path.endsWith('/buildings')) json = [{ id: '30000000-0000-4000-8000-000000000003', name: 'Fictional Lab Hall' }]
+    else if (path.endsWith('/building_floors')) json = [{ id: '40000000-0000-4000-8000-000000000003', building_id: '30000000-0000-4000-8000-000000000003', label: 'Ground' }]
+    else if (action === 'preview_treasure_zone') json = { id: '94000000-0000-4000-8000-000000000001', lon: body.p_lon + .0001, lat: body.p_lat, radius: body.p_radius }
+    else if (action === 'request_indoor_place') json = 'pending'
     else if (action === 'campus_stats') json = { created: state.card && user === admin ? 1 : 0, discovered: state.claimed && user === student ? 1 : 0 }
     else if (action === 'explore_treasures') json = card && card.state === 'active' ? [card] : []
     else if (action === 'campus_treasure_detail') json = card || null
@@ -71,8 +75,11 @@ async function mockAccount(context, user, state) {
     else if (action === 'publish_treasure_once') {
       state.card = { id: treasure, title: body.p_data.title, description: body.p_data.description,
         category: body.p_data.category, difficulty: body.p_data.difficulty, state: 'active',
-        expires_at: body.p_data.expires_at, placement_type: 'outdoor', zone_lon: body.p_data.zone_lon,
-        zone_lat: body.p_data.zone_lat, radius: body.p_data.radius, building_id: null, floor_id: null,
+        expires_at: body.p_data.expires_at, placement_type: body.p_data.placement_type, zone_lon: .0001,
+        zone_lat: 0, radius: 30, building_id: body.p_data.building_id ?? null, floor_id: body.p_data.floor_id ?? null,
+        building_name: body.p_data.placement_type === 'indoor' ? 'Fictional Lab Hall' : null,
+        floor_label: body.p_data.placement_type === 'indoor' ? 'Ground' : null,
+        building_lon: body.p_data.placement_type === 'indoor' ? 0 : null, building_lat: body.p_data.placement_type === 'indoor' ? .0005 : null,
         photo_id: image, creator_name: 'Test Admin', clues: body.p_data.clues }
       json = { id: treasure, discovery_code: code }
     } else if (action === 'claim_treasure') {
@@ -88,7 +95,7 @@ for (const width of [390, 1440]) {
   test(`owner lab publication and second-account claim at ${width}px`, async ({ browser }) => {
     test.setTimeout(120000)
     const state = { allowed: {}, card: null, claimed: false }
-    const creator = await browser.newContext({ viewport: { width, height: 850 }, reducedMotion: 'reduce' })
+    const creator = await browser.newContext({ viewport: { width, height: 850 }, reducedMotion: 'reduce', hasTouch: width < 600 })
     const finder = await browser.newContext({ viewport: { width, height: 850 }, reducedMotion: 'reduce' })
     try {
       await mockAccount(creator, admin, state); await mockAccount(finder, student, state)
@@ -115,12 +122,15 @@ for (const width of [390, 1440]) {
       await expect(canvas).toBeVisible({ timeout: 30000 })
       await expect(page.locator('[data-map-ready=true]')).toBeVisible({ timeout: 30000 })
       const box = await canvas.boundingBox()
-      await canvas.click({ position: { x: box.width / 2, y: box.height / 2 } })
-      await page.getByRole('button', { name: 'Private hiding point' }).click()
-      await canvas.click({ position: { x: box.width / 2 + 8, y: box.height / 2 } })
-      await page.getByRole('button', { name: 'Review & publish' }).click()
+      const position = { x: box.width / 2, y: box.height / 2 }
+      if (width < 600) await canvas.tap({ position }); else await canvas.click({ position })
+      await expect(page.getByText('Search area ready for review.')).toBeVisible()
+      await page.getByRole('slider').fill('45')
+      await expect(page.getByText('Search area ready for review.')).toBeVisible()
+      await page.getByRole('button', { name: 'Confirm Location' }).click()
+      await page.getByRole('button', { name: 'Review Treasure' }).click()
       await page.getByRole('checkbox').check()
-      await page.getByRole('button', { name: 'Publish treasure' }).click()
+      await page.getByRole('button', { name: 'Publish Treasure' }).click()
       await expect(page.getByText('Treasure published.')).toBeVisible()
       await expect(page.getByText(code)).toBeVisible()
       await creator.close()
@@ -140,3 +150,51 @@ for (const width of [390, 1440]) {
     } finally { await creator.close(); await finder.close() }
   })
 }
+
+test('indoor review and building marker in the isolated lab', async ({ browser }) => {
+  test.setTimeout(120000)
+  const context = await browser.newContext({ viewport: { width: 390, height: 850 }, hasTouch: true,
+    geolocation: { longitude: 0, latitude: 0, accuracy: 12 }, permissions: ['geolocation'] })
+  const state = { allowed: { [admin]: true }, card: null, claimed: false }
+  try {
+    await mockAccount(context, admin, state)
+    const page = await context.newPage()
+    await page.goto('http://127.0.0.1:4194/profile')
+    await page.getByRole('button', { name: 'Open test lab' }).click()
+    await page.getByRole('link', { name: 'Hide', exact: true }).first().click()
+    await page.getByLabel('Title', { exact: true }).fill('Fictional indoor study')
+    await page.getByLabel('Story').fill('A fictional study in the test building.')
+    await page.getByLabel('Field clue 1').fill('Look in the public hall.')
+    await page.getByRole('button', { name: 'Continue to location' }).click()
+    await page.getByRole('button', { name: 'Use My Location' }).click()
+    await expect(page.getByText('Search area ready for review.')).toBeVisible()
+    await page.getByRole('button', { name: 'Use Test Location' }).click()
+    await expect(page.getByText('Search area ready for review.')).toBeVisible()
+    await page.getByRole('button', { name: 'Indoor', exact: true }).click()
+    await page.getByLabel('Search buildings').fill('Lab')
+    await page.getByLabel('Building', { exact: true }).selectOption('other')
+    await page.getByLabel('Building name').fill('Fictional Annex')
+    await page.getByLabel('Floor', { exact: true }).selectOption('other')
+    await page.getByLabel('Floor or level name').fill('Mezzanine')
+    await page.getByRole('button', { name: 'Request location review' }).click()
+    await expect(page.getByText('Sent for administrator review.', { exact: false })).toBeVisible()
+    await page.getByLabel('Building', { exact: true }).selectOption('30000000-0000-4000-8000-000000000003')
+    await page.getByLabel('Floor', { exact: true }).selectOption('40000000-0000-4000-8000-000000000003')
+    await page.getByLabel('Permitted room (optional)').fill('12 / public reading area')
+    await page.getByRole('button', { name: 'Confirm Location' }).click()
+    await page.getByRole('button', { name: 'Review Treasure' }).click()
+    await expect(page.getByText('Permitted room · 12 / public reading area')).toBeVisible()
+    await page.getByRole('checkbox').check()
+    await page.getByRole('button', { name: 'Publish Treasure' }).click()
+    await expect(page.getByText('Treasure published.')).toBeVisible()
+    await page.getByRole('link', { name: 'Return to explore' }).click()
+    await expect(page.getByRole('button', { name: 'Select Fictional indoor study building' })).toBeVisible({ timeout: 30000 })
+    await page.getByRole('button', { name: 'Select Fictional indoor study building' }).click()
+    await expect(page.getByText('Fictional Lab Hall · Ground')).toBeVisible()
+    await expect(page.getByText('1 active treasures')).toBeVisible()
+    await page.getByRole('button', { name: 'Use Test Location' }).click()
+    await expect(page.getByText('Simulated test location', { exact: false })).toBeVisible()
+    await page.getByRole('link', { name: 'List', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Fictional indoor study' })).toBeVisible()
+  } finally { await context.close() }
+})

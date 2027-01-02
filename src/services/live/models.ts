@@ -11,6 +11,7 @@ const cardSchema = z.object({
   zone_lon: z.number().nullable(), zone_lat: z.number().nullable(), radius: z.number().nullable(),
   building_id: z.string().nullable(), floor_id: z.string().nullable(), photo_id: z.string().nullable(),
   building_name: z.string().nullable().optional(), floor_label: z.string().nullable().optional(),
+  building_lon: z.number().nullable().optional(), building_lat: z.number().nullable().optional(),
   creator_name: z.string().nullable(), is_owner: z.boolean(), clues: z.array(z.string()).nullable(),
   claimed_by_me: z.boolean().optional(), hidden: z.boolean().optional(),
   my_claim_status: z.enum(['pending', 'confirmed', 'rejected']).nullable().optional(),
@@ -39,8 +40,9 @@ export function cardToTreasure(card: Card, user: string, names: LocationNames, i
     expires: Date.parse(card.expires_at),
     place: {
       mode: card.placement_type, center: [card.zone_lon ?? 0, card.zone_lat ?? 0],
-      radius: card.radius ?? 0, building: names.buildings.find(b => b.id === card.building_id)?.name ?? '',
-      floor: names.floors.find(f => f.id === card.floor_id)?.label ?? '', room: '',
+      radius: card.radius ?? 0, building: card.building_name ?? names.buildings.find(b => b.id === card.building_id)?.name ?? '',
+      floor: card.floor_label ?? names.floors.find(f => f.id === card.floor_id)?.label ?? '', room: '',
+      buildingPosition: card.building_lon != null && card.building_lat != null ? [card.building_lon, card.building_lat] : undefined,
     },
   }
 }

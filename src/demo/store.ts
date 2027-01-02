@@ -9,7 +9,7 @@ export type Difficulty = typeof difficulties[number]
 export type Status = typeof statuses[number]
 export type Role = 'student' | 'admin'
 export type Account = { id: string; name: string; handle: string; role: Role }
-export type Place = { mode: 'outdoor' | 'indoor'; center: LngLat; radius: number; building: string; floor: string; room: string }
+export type Place = { mode: 'outdoor' | 'indoor'; center: LngLat; radius: number; building: string; floor: string; room: string; buildingPosition?: LngLat }
 export type Treasure = {
   id: string; title: string; category: Category; story: string; clues: string[]; difficulty: Difficulty
   creatorId: string; creatorName: string; anonymous: boolean; image: string; place: Place

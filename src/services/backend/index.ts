@@ -17,7 +17,7 @@ export type TreasureInput = {
   photo_id?: string
   requires_confirmation?: boolean
 } & (
-  | { placement_type: 'outdoor'; zone_lon: number; zone_lat: number; point_lon: number; point_lat: number; radius: number }
+  | { placement_type: 'outdoor'; zone_preview_id: string }
   | { placement_type: 'indoor'; building_id: string; floor_id: string; room_hint?: string }
 )
 export type TreasureListing = {
@@ -111,13 +111,14 @@ export function createBackendServices(client: Client) {
       floors: () => checked(client.from('building_floors').select('id,building_id,label').eq('approved', true)),
     },
     treasures: {
-      list: async (campus: string) => records<TreasureListing>(await checked(client.rpc('explore_treasures', { p_campus: campus }))),
-      publish: async (campus: string, input: TreasureInput) => {
-        const result = object(await checked(client.rpc('publish_treasure', { p_campus: campus, p_data: input as unknown as Json })))
-        if (typeof result.id !== 'string' || typeof result.discovery_code !== 'string') throw new Error('Unexpected publication response')
-        // Display the code once to the creator. Never log or persist it.
-        return { id: result.id, discoveryCode: result.discovery_code }
+      previewZone: async (campus: string, point: [number, number], radius: number) => {
+        const value = await checked(client.rpc('preview_treasure_zone', { p_campus: campus, p_lon: point[0], p_lat: point[1], p_radius: radius }))
+        if (!value) return null
+        const result = object(value)
+        if (typeof result.id !== 'string' || typeof result.lon !== 'number' || typeof result.lat !== 'number' || typeof result.radius !== 'number') throw new Error('Unexpected location preview')
+        return { id: result.id, center: [result.lon, result.lat] as [number, number], radius: result.radius }
       },
+      list: async (campus: string) => records<TreasureListing>(await checked(client.rpc('explore_treasures', { p_campus: campus }))),
       publishOnce: async (campus: string, request: string, input: TreasureInput) => {
         const result = object(await checked(client.rpc('publish_treasure_once', {
           p_campus: campus, p_request: request, p_data: input as unknown as Json,
@@ -156,6 +157,9 @@ export function createBackendServices(client: Client) {
       confirm: (id: string, accept: boolean) => checked(client.rpc('confirm_claim', { p_claim: id, p_accept: accept })),
     },
     moderation: {
+      requestPlace: (campus: string, building: string, floor: string) => checked(client.rpc('request_indoor_place', { p_campus: campus, p_building: building, p_floor: floor })),
+      placeQueue: async (campus: string) => records<{ id: string; building: string; floor: string }>(await checked(client.rpc('indoor_place_queue', { p_campus: campus }))),
+      reviewPlace: (id: string, approve: boolean) => checked(client.rpc('review_indoor_place', { p_id: id, p_approve: approve })),
       report: (id: string, reason: 'safety' | 'missing' | 'privacy' | 'abuse' | 'other', details = '') =>
         checked(client.rpc('report_treasure', { p_treasure: id, p_reason: reason, p_details: details })),
       queue: async (campus: string) => records<{

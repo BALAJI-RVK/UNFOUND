@@ -24,7 +24,7 @@ export function Shell({ guest = false }: { guest?: boolean }) {
       </nav>
       <span className="header-campus">{guest ? 'Guest session' : campusName} {mode === 'demo' && <span>· Provisional</span>}</span>
       <Link className="desktop-hide button button-primary" to="/hide"><Plus size={18} /> Hide</Link>
-      <span className="mobile-count">{pathname.startsWith('/explore') ? `${treasures.filter(t => t.status === 'Active' && !t.hidden && t.place.mode === 'outdoor' && t.expires > now).length} active zones` : pathname === '/profile' ? campusName : `${treasures.filter(t => t.status === 'Claimed' && !t.hidden).length} documented`}</span>
+      <span className="mobile-count">{pathname.startsWith('/explore') ? `${treasures.filter(t => t.status === 'Active' && !t.hidden && t.expires > now).length} active treasures` : pathname === '/profile' ? campusName : `${treasures.filter(t => t.status === 'Claimed' && !t.hidden).length} documented`}</span>
     </header>}
     <div className="shell-content"><Outlet /></div>
     {chrome && <nav className="mobile-nav" aria-label="Main navigation">

@@ -29,11 +29,12 @@ export function Explore({ list = false, accessNotice }: { list?: boolean; access
     .sort((a, b) => sort === 'title' ? a.title.localeCompare(b.title) :
       fix ? distance(fix.position, a.place.center) - distance(fix.position, b.place.center) : 0),
   [treasures, now, category, query, sort, fix, anonymous])
-  const outdoor = useMemo(() => visible.filter(t => t.place.mode === 'outdoor'), [visible])
+  const mapped = useMemo(() => visible.filter(t => t.place.mode === 'outdoor' || t.place.buildingPosition), [visible])
+  const unmapped = visible.length - mapped.length
   const selectTreasure = useCallback((t: typeof treasures[number]) => {
     select(t.id); setClosed(false); setCollapsed(false)
   }, [])
-  const selected = closed ? null : outdoor.find(t => t.id === selectedId) || outdoor.find(t => t.id === 'terracotta') || outdoor[0] || null
+  const selected = closed ? null : mapped.find(t => t.id === selectedId) || mapped.find(t => t.id === 'terracotta') || mapped[0] || null
   const suffix = params.toString() ? '?' + params.toString() : ''
   return <main className="explore">
     <div className="explore-toolbar">
@@ -53,12 +54,12 @@ export function Explore({ list = false, accessNotice }: { list?: boolean; access
       <div className="chips">{['All', ...categories].map(c => <Button key={c} variant={category === c ? 'primary' : 'secondary'} onClick={() => change('category', c)}>{c}</Button>)}</div>
       <Button variant="secondary" aria-pressed={anonymous} onClick={() => change('anonymous', anonymous ? '' : '1')}>Anonymous creators</Button>
       <div className="list-items">{visible.map(t => <Link className="list-card" key={t.id} to={`/treasures/${t.id}`}>
-        <img src={t.image} alt="" /><div><span className="accent">{t.category}</span><h3>{t.title}</h3><small>{t.place.mode === 'outdoor' ? `${t.place.radius} m search radius · Outdoor` : `${t.place.building} · Floor ${t.place.floor}`}</small></div><small>{fix && t.place.mode === 'outdoor' ? `~${Math.round(Math.max(0, meters(t.place.center) - t.place.radius))} m to zone` : '—'}</small>
+        <img src={t.image} alt="" /><div><span className="accent">{t.category}</span><h3>{t.title}</h3><small>{t.place.mode === 'outdoor' ? `${t.place.radius} m search radius · Outdoor` : `${t.place.building} · ${t.place.floor}`}</small></div><small>{fix && t.place.mode === 'outdoor' ? `~${Math.round(Math.max(0, meters(t.place.center) - t.place.radius))} m to zone` : '—'}</small>
       </Link>)}{!visible.length && <p role="status">No matching treasures. Change your filters to try again.</p>}</div>
     </div> : <div className="map-layout">
-      <GeographicMap treasures={outdoor} selected={selected} onSelect={selectTreasure} />
+      <GeographicMap treasures={mapped} selected={selected} onSelect={selectTreasure} />
       {selected && <aside className="discovery-panel" data-collapsed={collapsed}>
-        <div className="panel-head"><strong>Selected search zone</strong><small>{outdoor.length} zones nearby</small>
+        <div className="panel-head"><strong>{selected.place.mode === 'indoor' ? 'Selected building' : 'Selected search zone'}</strong><small>{visible.length} available treasures</small>
           <button className="sheet-toggle" aria-label={collapsed ? 'Expand treasure preview' : 'Collapse treasure preview'}
             aria-expanded={!collapsed} aria-controls="treasure-preview" onClick={() => setCollapsed(!collapsed)}>
             {collapsed ? <ChevronUp size={20} /> : <ChevronDown size={20} />}</button>
@@ -66,19 +67,19 @@ export function Explore({ list = false, accessNotice }: { list?: boolean; access
         <div className="sheet-content" id="treasure-preview" inert={collapsed}>
         <div className="sheet-inner">
         <div className="selected-card"><Link to={`/treasures/${selected.id}`} aria-label={`View ${selected.title}`}><img className="hero-art" src={selected.image} alt={selected.title} /></Link>
-          <div className="card-meta"><span className="accent">{selected.category}</span><small>{fix ? `~${Math.round(Math.max(0, meters(selected.place.center) - selected.place.radius))} m to zone · ` : ''}{selected.place.radius} m radius</small></div>
+          <div className="card-meta"><span className="accent">{selected.category}</span><small>{selected.place.mode === 'indoor' ? `${selected.place.building} · ${selected.place.floor}` : `${fix ? `~${Math.round(Math.max(0, meters(selected.place.center) - selected.place.radius))} m to zone · ` : ''}${selected.place.radius} m radius`}</small></div>
           <h2><Link to={`/treasures/${selected.id}`}>{selected.title}</Link></h2><p>{selected.story}</p>
           <Link className="button button-primary detail-link" to={`/treasures/${selected.id}`}>Open treasure details</Link>
         </div>
-        <div className="other-zones"><small>Other zones in view</small>
-          {outdoor.filter(t => t.id !== selected.id).map(t => <button className="zone-card" key={t.id} onClick={() => selectTreasure(t)}>
-            <img src={t.image} alt="" /><span><strong>{t.title}</strong><small>{t.category} · {t.place.radius} m radius</small></span>
+        <div className="other-zones"><small>Other treasures</small>
+          {mapped.filter(t => t.id !== selected.id).map(t => <button className="zone-card" key={t.id} onClick={() => selectTreasure(t)}>
+            <img src={t.image} alt="" /><span><strong>{t.title}</strong><small>{t.category} · {t.place.mode === 'indoor' ? t.place.building : `${t.place.radius} m radius`}</small></span>
           </button>)}
         </div>
         </div></div>
       </aside>}
-      {!selected && <div className="reopen">{outdoor.length ? <Button variant="secondary" onClick={() => setClosed(false)}>Show selected zone</Button> : <span className="outlined">No outdoor zones. <Link to={'/explore/list' + suffix}>View list</Link></span>}</div>}
-      {visible.some(t => t.place.mode === 'indoor') && <Link className="indoor-link" to={'/explore/list' + suffix}>View indoor treasures in list</Link>}
+      {!selected && <div className="reopen">{mapped.length ? <Button variant="secondary" onClick={() => setClosed(false)}>Show selected treasure</Button> : <span className="outlined">No mapped treasures. <Link to={'/explore/list' + suffix}>View list</Link></span>}</div>}
+      {unmapped > 0 && <Link className="indoor-link" to={'/explore/list' + suffix}>{unmapped} indoor {unmapped === 1 ? 'treasure lacks' : 'treasures lack'} a verified map position · View list</Link>}
     </div>}
   </main>
 }

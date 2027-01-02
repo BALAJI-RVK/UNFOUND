@@ -580,6 +580,10 @@ export type Database = {
         Args: { p_campus: string; p_data: Json; p_request: string }
         Returns: Json
       }
+      preview_treasure_zone: { Args: { p_campus: string; p_lon: number; p_lat: number; p_radius: number }; Returns: Json }
+      request_indoor_place: { Args: { p_campus: string; p_building: string; p_floor: string }; Returns: string }
+      indoor_place_queue: { Args: { p_campus: string }; Returns: Json[] }
+      review_indoor_place: { Args: { p_id: string; p_approve: boolean }; Returns: undefined }
       report_treasure: {
         Args: { p_details?: string; p_reason: string; p_treasure: string }
         Returns: string
