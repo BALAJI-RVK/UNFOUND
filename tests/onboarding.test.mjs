@@ -1,6 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { accessFieldsSchema } from '../src/services/onboarding-model.ts'
+import { featureFlags } from '../src/config/features.ts'
+
+test('university Microsoft authentication remains disabled until approved', () => {
+  assert.equal(featureFlags.universityMicrosoftAuth, false)
+})
 
 test('access fields normalize identifiers without assuming an email domain', () => {
   const result = accessFieldsSchema.parse({ name: '  Fictional Student  ', email: 'student@example.invalid', student: ' ab-123 ' })

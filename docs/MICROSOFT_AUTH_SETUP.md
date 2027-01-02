@@ -3,6 +3,9 @@
 Status: disabled. No Microsoft button is shown and no provider configuration
 has been changed. University tenant details, consent and application credentials
 have not been supplied. Manual invitations remain available.
+The `universityMicrosoftAuth` feature flag is disabled in `src/config/features.ts`.
+Enabling it also requires implementing and verifying the trusted identity-linking
+flow described below. The flag alone does not enable sign-in.
 
 ## Owner and university setup
 
