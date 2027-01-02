@@ -26,7 +26,10 @@ export function LiveAuth() {
   if (session) return authReady ? <Navigate to={member ? '/explore' : '/membership'} replace /> : <p role="status">Restoring session…</p>
   if (request) return <main className="content-page auth-page"><div className="page-heading"><h1 className="wordmark">UNFOUND</h1></div>
     <h1>Request creator access</h1><p className="muted">An administrator will verify your details and share an activation invitation.</p>
-    <AccessForm label="Submit request" submit={async fields => { await onboarding.request(fields) }} />
+    <AccessForm label="Submit request" submit={async fields => {
+      await onboarding.request(fields)
+      try { sessionStorage.setItem('unfound-request-submitted', '1') } catch { /* Storage is optional. */ }
+    }} />
     <Button variant="ghost" onClick={() => setRequest(false)}>Back to sign in</Button></main>
   async function submit(e: FormEvent) {
     e.preventDefault(); if (busy) return
@@ -83,7 +86,10 @@ export function AuthCallback() {
 export function Membership() {
   const live = useLive(), navigate = useNavigate(), { state } = useLocation()
   const [selected, setSelected] = useState(''), [error, setError] = useState('')
+  const [student, setStudent] = useState(''), [busy, setBusy] = useState(false)
   const campus = selected || live.campus?.id || live.campuses[0]?.id || ''
+  const status = useQuery({ queryKey: ['my-creator-access', live.session?.user.id, campus],
+    queryFn: () => onboarding.myAccess(campus), enabled: !!campus && !!live.session, staleTime: 0 })
   async function logout() {
     await live.backend.auth.logout(); navigate('/auth', { replace: true })
   }
@@ -91,15 +97,29 @@ export function Membership() {
     return <Navigate to={state.returnTo} replace />
   }
   return <Screen title="Campus membership" back="/auth"><h1>{live.member ? 'Campus access' : 'Verify campus membership'}</h1>
-    <p className="muted">{live.member ? 'Your selected campus is verified.' : live.accessStatus === 'pending'
-      ? 'Your request is awaiting administrator approval.' : live.accessStatus === 'suspended'
-        ? 'Campus access is suspended. Contact your campus administrator.' : 'Choose a campus to request access.'}</p>
+    <p className="muted">{live.member ? 'Your selected campus is verified.' : ({
+      not_requested: 'Request creator access with your university student ID.',
+      pending: 'Your request is awaiting administrator approval.',
+      additional_required: 'Additional verification is required. Contact your campus administrator.',
+      approved: 'Your request has been approved.',
+      rejected: 'Your request was rejected. Contact your campus administrator.',
+      suspended: 'Campus access is suspended. Contact your campus administrator.',
+    }[status.data ?? 'not_requested'])}</p>
     <div className="form-stack"><label className="field">Campus<select value={campus} onChange={e => setSelected(e.target.value)}>
       {live.campuses.map(c => <option key={c.id} value={c.id}>{c.name} · {c.university_name}</option>)}
     </select></label>
       <Button variant="secondary" disabled={!campus} onClick={() => { live.selectCampus(campus); navigate('/membership', { replace: true }) }}>Select campus</Button>
-      {live.accessStatus !== 'suspended' && !live.member && <Button onClick={() => void live.backend.auth.logout()
-        .then(() => navigate('/auth?request=1', { replace: true })).catch(() => setError('Sign out failed. Try again.'))}>Request access</Button>}
+      {!live.member && status.data === 'not_requested' && <form className="form-stack" onSubmit={e => {
+        e.preventDefault(); setBusy(true); setError('')
+        void onboarding.requestCreator(campus, student).then(() => status.refetch())
+          .catch(() => setError('Request could not be submitted. Check your student ID.')).finally(() => setBusy(false))
+      }}>
+        <Field label="University student ID" value={student} minLength={3} maxLength={40} required
+          onChange={e => setStudent(e.target.value)} />
+        <small className="muted">University email and name come from your confirmed account.</small>
+        <Button type="submit" disabled={busy}>{busy ? 'Submitting…' : 'Request creator access'}</Button>
+      </form>}
+      {status.error && <ErrorMessage>Unable to check request status. Select the campus to retry.</ErrorMessage>}
       {live.member && <ActionLink to="/explore">Continue to explore</ActionLink>}
       <ErrorMessage>{error}</ErrorMessage><Button variant="ghost" onClick={() => void logout().catch(() => setError('Sign out failed. Try again.'))}>Sign out</Button>
     </div>

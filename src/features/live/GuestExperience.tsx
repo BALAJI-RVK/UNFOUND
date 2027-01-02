@@ -31,6 +31,7 @@ function useGuest() {
   return value
 }
 const errorText = (e: unknown) => e instanceof Error ? e.message : 'The request failed. Try again.'
+function requestSubmitted() { try { return sessionStorage.getItem('unfound-request-submitted') === '1' } catch { return false } }
 
 export function GuestExperience() {
   const query = useQueryClient()
@@ -160,9 +161,14 @@ export function GuestExperience() {
     <Route path="claim/:id" element={guarded(<GuestClaim />)} />
     <Route path="discovery/success" element={<GuestSuccess />} />
     <Route path="hide/*" element={<Screen title="Creator access"><h1>Hide a treasure</h1>
-      <p>Publishing requires an approved creator account.</p><ActionLink to="/auth">Sign in or request creator access</ActionLink></Screen>} />
+      <p>Publishing requires a verified university identity and administrator-approved membership.</p>
+      <ActionLink to="/auth?request=1">Request creator access</ActionLink><ActionLink to="/auth">Creator sign in</ActionLink></Screen>} />
     <Route path="profile" element={<main className="content-page settings-page"><h1>Guest profile</h1>
       <p>Guest discoveries may be lost when this page is reloaded. Creator accounts are separate.</p>
+      <section className="settings-group"><h2>Creator access</h2>
+        {requestSubmitted() && <p role="status" className="muted">A request was submitted in this browser session. Contact an administrator for its review status.</p>}
+        <Link className="settings-row" to="/auth?request=1">Request creator access</Link>
+      </section>
       <section className="settings-group"><h2>Preferences</h2><LocationSettings /><InstallControl /></section>
       {session && <Button variant="secondary" onClick={() => void close()}>End guest session</Button>}
       <ErrorMessage>{message}</ErrorMessage><Link className="row-link" to="/auth">Creator sign in</Link></main>} />

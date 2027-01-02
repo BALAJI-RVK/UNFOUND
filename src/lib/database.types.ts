@@ -413,6 +413,13 @@ export type Database = {
         Args: { p_campus: string; p_offset?: number }
         Returns: Json
       }
+      admin_approve_existing_creator: { Args: { p_campus: string; p_request: string }; Returns: undefined }
+      admin_review_student: {
+        Args: { p_campus: string; p_request: string; p_status: string; p_source: string; p_attested: boolean }
+        Returns: undefined
+      }
+      my_creator_access: { Args: { p_campus: string }; Returns: string }
+      request_creator_access: { Args: { p_campus: string; p_student: string }; Returns: string }
       admin_create_invitation: {
         Args: {
           p_campus: string

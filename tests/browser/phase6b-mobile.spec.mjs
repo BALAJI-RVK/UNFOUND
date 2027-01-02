@@ -56,3 +56,4 @@ test('smartphone-sized images are compressed to each limit', async ({ page }) =>
     expect(['image/webp', 'image/jpeg']).toContain(result.type)
   }
 })
+/* global document, File */

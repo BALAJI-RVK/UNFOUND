@@ -1,4 +1,5 @@
 // Capture fictional demo screens only. The baseline directory must contain the prior checkout.
+/* global process, setTimeout, document */
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdir } from 'node:fs/promises'

@@ -1,4 +1,3 @@
-/* global navigator, setTimeout, window */
 import { test, expect } from '@playwright/test'
 
 // Software WebGL can take several seconds to settle after a camera transition.

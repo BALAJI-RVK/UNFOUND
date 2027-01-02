@@ -6,6 +6,8 @@ export type { AccessFields } from './onboarding-model'
 const requestSchema = z.object({
   id: z.string().uuid(), full_name: z.string(), email: z.string(), student_id: z.string(),
   status: z.enum(['pending', 'approved', 'rejected']),
+  verification_status: z.enum(['unreviewed', 'additional_required', 'verified']),
+  verification_source: z.enum(['manual', 'directory']).nullable(),
   delivery: z.enum(['none', 'sending', 'accepted', 'failed', 'existing_account']),
   activated: z.boolean(), created_at: z.string(), last_attempt_at: z.string().nullable(),
 })
@@ -45,5 +47,12 @@ export const onboarding = {
     p_campus: campus, p_name: fields.name, p_email: fields.email, p_student: fields.student,
   })),
   reject: (campus: string, id: string) => checked(client().rpc('admin_reject_access', { p_campus: campus, p_id: id })),
+  review: (campus: string, id: string, status: 'verified' | 'additional_required', source: 'manual' | 'directory' = 'manual') =>
+    checked(client().rpc('admin_review_student', { p_campus: campus, p_request: id, p_status: status,
+      p_source: source, p_attested: status === 'verified' })),
+  approveExisting: (campus: string, id: string) => checked(client().rpc('admin_approve_existing_creator', { p_campus: campus, p_request: id })),
+  requestCreator: (campus: string, student: string) => checked(client().rpc('request_creator_access', { p_campus: campus, p_student: student })),
+  myAccess: async (campus: string) => z.enum(['not_requested','pending','additional_required','approved','rejected','suspended'])
+    .parse(await checked(client().rpc('my_creator_access', { p_campus: campus }))),
   suspend: (campus: string, id: string) => checked(client().rpc('admin_suspend_student', { p_campus: campus, p_user: id })),
 }

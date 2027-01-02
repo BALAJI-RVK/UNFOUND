@@ -11,11 +11,14 @@ import { z } from '../../lib/validation.ts'
 
 export function AccessForm({ submit, label }: { submit: (fields: AccessFields) => Promise<void>; label: string }) {
   const [fields, setFields] = useState<AccessFields>({ name: '', email: '', student: '' })
+  const [exception, setException] = useState(false)
+  const expected = fields.student.trim().toLowerCase() + '@kluniversity.in'
+  const email = exception ? fields.email : fields.student.trim() ? expected : ''
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [done, setDone] = useState(false)
   async function send(e: FormEvent) {
     e.preventDefault()
     if (busy) return
-    const parsed = accessFieldsSchema.safeParse({ ...fields, email: fields.email.trim() })
+    const parsed = accessFieldsSchema.safeParse({ ...fields, email: email.trim() })
     if (!parsed.success) { setError('Enter a valid name, email and student ID using letters, numbers, dots, slashes, underscores or hyphens.'); return }
     setBusy(true); setError('')
     try {
@@ -27,8 +30,12 @@ export function AccessForm({ submit, label }: { submit: (fields: AccessFields) =
   if (done) return <p role="status">If eligible, your request will be reviewed. An invitation can follow approval.</p>
   return <form className="form-stack" onSubmit={send}>
     <Field label="Full name" autoComplete="name" value={fields.name} minLength={2} maxLength={80} required onChange={e => setFields({ ...fields, name: e.target.value })} />
-    <Field label="Email address" type="email" autoComplete="email" value={fields.email} maxLength={254} required onChange={e => setFields({ ...fields, email: e.target.value })} />
     <Field label="University student ID" value={fields.student} minLength={3} maxLength={40} required onChange={e => setFields({ ...fields, student: e.target.value })} />
+    <Field label="University email" type="email" autoComplete="email" value={email} maxLength={254} required readOnly={!exception}
+      onChange={e => setFields({ ...fields, email: e.target.value })} />
+    <label className="check-row"><input type="checkbox" checked={exception} onChange={e => setException(e.target.checked)} />
+      My university email follows a different format</label>
+    {exception && <small className="muted">An administrator must verify this exception.</small>}
     <ErrorMessage>{error}</ErrorMessage><Button type="submit" disabled={busy}>{busy ? 'Submitting…' : label}</Button>
   </form>
 }
@@ -87,7 +94,8 @@ export function LiveOnboarding({ campus, user, jwt, initialTab = 'requests' }: {
     const id = await onboarding.create(campus, fields)
     if (!id) throw new Error('Invitation record could not be created.')
     setTab('requests'); setOffset(0)
-    await send({ request: id })
+    setNotice('Request created. Verify the student before issuing an invitation.')
+    await refresh()
   }
   const active = tab === 'requests' ? requests : students
   return <section className="form-stack" aria-label="Student onboarding">
@@ -104,13 +112,28 @@ export function LiveOnboarding({ campus, user, jwt, initialTab = 'requests' }: {
       {active.isPending && <p role="status">Loading…</p>}
       {active.error && <><ErrorMessage>Unable to load this list.</ErrorMessage><Button variant="secondary" onClick={() => void active.refetch()}>Retry</Button></>}
       {tab === 'requests' && requests.data?.map(r => <article className="outlined management-card" key={r.id}>
-        <small className="accent">{r.status} · {r.activated ? 'Activated' : r.delivery}</small>
+        <small className="accent">{r.status === 'pending' && r.verification_status === 'additional_required' ? 'Additional verification required' : r.status}
+          {' · '}{r.activated ? 'Activated' : r.verification_status}</small>
         <strong>{r.full_name}</strong><p className="muted">{r.email} · {r.student_id}</p>
-        <div className="chips">{r.status === 'pending' && <>
-          <Button disabled={busy} onClick={() => void send({ request: r.id })}>Approve & create link</Button>
+        <div className="chips">{(r.status === 'pending' || r.status === 'approved' && !r.activated) && <>
+          {r.verification_status !== 'verified' ? <>
+            <ConfirmAction label="Verify manually" title="Confirm independent student verification"
+              description="Confirm the name and student ID using an institution-authorized source. An email suffix alone is insufficient."
+              action={async () => { await onboarding.review(campus, r.id, 'verified'); await refresh() }} />
+            <ConfirmAction label="Verify from directory" title="Confirm directory verification"
+              description="Confirm identity against a current, institution-authorized directory record."
+              action={async () => { await onboarding.review(campus, r.id, 'verified', 'directory'); await refresh() }} />
+          </> : <>
+            <Button disabled={busy} onClick={() => void send({ request: r.id })}>Approve & create link</Button>
+            <ConfirmAction label="Approve existing account" title="Approve existing account?"
+              description="Use only when the student already has a confirmed UNFOUND account."
+              action={async () => { await onboarding.approveExisting(campus, r.id); await refresh() }} />
+            <Button variant="secondary" onClick={() => void onboarding.review(campus, r.id, 'additional_required')
+              .then(refresh).catch(() => setError('Review could not be updated.'))}>Require more verification</Button>
+          </>}
           <ConfirmAction label="Reject" title="Reject access request?" description="This request will be marked rejected. No invitation will be sent."
             action={async () => { await onboarding.reject(campus, r.id); await refresh() }} />
-        </>}{r.status === 'approved' && !r.activated && <Button variant="secondary" disabled={busy} onClick={() => void send({ request: r.id })}>Regenerate link</Button>}</div>
+        </>}</div>
       </article>)}
       {tab === 'students' && students.data?.map(s => <article className="outlined management-card" key={s.user_id}>
         <strong>{s.display_name}</strong><p className="muted">{s.email}{s.student_id ? ` · ${s.student_id}` : ''}</p>
