@@ -1,5 +1,9 @@
 # Architecture proposal
 
+## Proposed access revision
+
+Phase 5A.3 proposes temporary explorer identities, short-lived server-checked campus proximity and manually approved permanent creators. The hosted Auth configuration currently blocks anonymous signup along with public signup. The proposed flow is not implemented. See [Phase 5A.3](PHASE_5A3_ACCESS.md).
+
 ## Status
 
 The architecture is approved. The demo frontend remains separate from the deployed development database and image service. Phase 4B decisions and verification are recorded in [PHASE_4B.md](PHASE_4B.md). Use a small modular client and managed backend.

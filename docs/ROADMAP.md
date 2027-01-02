@@ -1,5 +1,7 @@
 # Development roadmap
 
+Phase 5A.3 is blocked at the Auth configuration gate. Global signup is disabled and anonymous signup cannot work under that setting. See [the security review and alternatives](PHASE_5A3_ACCESS.md). No guest or manual-invitation implementation has been deployed.
+
 The architecture and Stitch design are approved. The frontend supports live development services and an in-memory demo. Campus boundary approval remains pending.
 
 ## Progress

@@ -1,5 +1,9 @@
 # Security and privacy
 
+## Proposed guest and creator separation
+
+The revised model requires server-side guest, creator and administrator distinctions. Supabase anonymous identities use the authenticated database role. Proximity is temporary and spoofable, and cannot establish identity. Existing closed-registration controls remain in force. See [Phase 5A.3](PHASE_5A3_ACCESS.md).
+
 ## Database and image controls
 
 The deployed migrations use RLS and explicit grants for exposed tables. Private tables have no browser grants. Checked security-definer RPCs use an empty search path and fully qualified objects. Membership and administrator roles are operator controlled. Publication requires an approved boundary, approved placement policy and approved area or indoor building and floor. The seeded campus is provisional and cannot publish.

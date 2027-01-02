@@ -1,8 +1,12 @@
 # UNFOUND product requirements
 
+## Proposed access model
+
+Explorers would browse and claim without registration using short-lived campus proximity authorization. Only approved creators need permanent accounts. Administrators manually verify identity before invitation redemption. GPS does not establish student identity. The existing Phase 5A.2 flow remains live because the Auth configuration gate is unresolved. See [Phase 5A.3](PHASE_5A3_ACCESS.md).
+
 ## Purpose and scope
 
-UNFOUND helps verified KL University students hide and discover physical creative works in approved campus areas. Examples include artwork, letters, books and handmade objects. The experience combines public search areas, riddles and clues with a secret code placed with the physical item. Build a distinct identity through Google Stitch. The reference concept is physical art discovery at Hidden Art Club; its homepage was inaccessible during review. No branding, assets or interface are approved for reuse.
+UNFOUND helps campus visitors discover physical creative works in approved KL University areas. Approved creators hide and share artwork, letters, books and handmade objects. The experience combines public search areas, riddles and clues with a secret code placed with the physical item. Build a distinct identity through Google Stitch. The reference concept is physical art discovery at Hidden Art Club; its homepage was inaccessible during review. No branding, assets or interface are approved for reuse.
 
 The MVP serves one campus with a configurable boundary. Chat, payments, augmented reality, native apps and advanced gamification are excluded. UNFOUND has no AI-powered product features. Codex and Google Stitch are development tools. All placements must be safe and publicly accessible within permitted areas. No private, restricted, hazardous or disruptive locations.
 
@@ -10,7 +14,8 @@ The MVP serves one campus with a configurable boundary. Chat, payments, augmente
 
 | Story | Acceptance criteria |
 |---|---|
-| As a student, I want verified access | A confirmed institutional email and approved campus membership are required for campus data. Unverified, suspended and expired members are denied. Email domain and renewal policy require university confirmation. |
+| As an explorer, I want registration-free access | The proposed flow uses a temporary identity and short-lived campus proximity authorization for browsing and code-based claims. GPS does not verify student identity. Implementation is blocked by the current Auth configuration. |
+| As a creator, I want approved access | An administrator manually verifies identity and grants creator membership after secure invitation redemption. Email ownership is not inferred from administrative approval. Suspended and expired creators are denied. |
 | As a student, I want to explore | A responsive map and accessible list show active treasures in public search areas. Category filters agree in both views. Loading, empty and error states are usable. |
 | As a hunter, I want clues | Detail shows title, description, category, difficulty, clues and outdoor zone or building and floor. Private hiding coordinates never appear in public responses. |
 | As a creator, I want to place a treasure | Outdoor placement supports a manually selected search area and boundary validation. Indoor placement uses an approved building, floor and optional permitted room. Reject unsafe placements and more than three concurrent active treasures. |
