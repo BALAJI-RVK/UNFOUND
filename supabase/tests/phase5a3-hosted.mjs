@@ -56,11 +56,11 @@ async function headers(g, action, body) {
   return { 'x-unfound-guest':g.token, 'x-guest-nonce':nonce, 'x-guest-time':time, 'x-guest-signature':Buffer.from(sig).toString('hex') }
 }
 async function request(g, action, body = {}) { return api(action, body, await headers(g, action, body)) }
-async function imageUpload(user, bucket, bytes) {
+async function imageUpload(user, bucket, bytes, requestId = randomUUID()) {
   for (let attempt=0; ; attempt++) {
     const response = await fetch(url + '/functions/v1/image-service/upload', { method:'POST',
       headers:{ apikey:key, authorization:'Bearer ' + user.session.access_token,
-        'content-type':'application/octet-stream', 'x-image-kind':bucket }, body:bytes, signal:AbortSignal.timeout(45000) })
+          'content-type':'application/octet-stream', 'x-image-kind':bucket, 'x-image-request':requestId }, body:bytes, signal:AbortSignal.timeout(45000) })
     if (![502,503,504,546].includes(response.status) || attempt === 2) return response
     await response.body?.cancel()
     await new Promise(resolve => setTimeout(resolve, 2000 * (attempt+1)))
@@ -167,7 +167,15 @@ try {
     const invalid = await imageUpload(creator, 'treasure-photos', bytes)
     assert.ok(invalid.status >= 400 && invalid.status < 500, 'Invalid image returned HTTP ' + invalid.status)
   }
-  const photo = await uploadImage(creator,'treasure-photos')
+    const imageRequest = randomUUID(), imageBytes = withGps(jpeg)
+    const firstUpload = await imageUpload(creator,'treasure-photos',imageBytes,imageRequest)
+    assert.equal(firstUpload.status,201)
+    const { id:photo } = await firstUpload.json()
+    uploaded.push({ id:photo, bucket:'treasure-photos', key:creator.id + '/' + photo })
+    const replay = await imageUpload(creator,'treasure-photos',imageBytes,imageRequest)
+    assert.equal(replay.status,200)
+    assert.equal((await replay.json()).id,photo)
+    assert.equal((await imageUpload(creator,'treasure-photos',Buffer.concat([imageBytes,Buffer.from([0])]),imageRequest)).status,409)
   const proof = await uploadImage(creator,'discovery-proofs')
   const first = good(await creator.c.rpc('publish_treasure', { p_campus:campus,p_data:{ ...draft,photo_id:photo } }))
   const second = good(await creator.c.rpc('publish_treasure', { p_campus:campus,p_data:{ ...draft, requires_confirmation:true } }))

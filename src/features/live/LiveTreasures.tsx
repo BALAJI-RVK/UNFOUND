@@ -8,7 +8,7 @@ import { categories, defaultPlace, difficulties, statuses, type Category, type D
 import { distance, type LngLat } from '../../geo/geometry'
 import { useLive } from '../../services/live/LiveProvider'
 import { draftSchema } from '../../services/live/models'
-import { imageBlob, uploadWithProgress } from '../../services/live/uploads'
+import { useImageUpload } from '../../services/live/uploads'
 import type { TreasureInput } from '../../services/backend'
 import { GeographicMap } from '../explore/GeographicMap'
 import { ArtworkRow } from '../treasures/Details'
@@ -24,6 +24,7 @@ const safeErrors = new Set([
   'Upload interrupted. Check your connection and retry.', 'Upload limit reached. Try again later.',
   'Image upload failed. Check the image and retry.', 'Invalid or unapproved placement',
   'Campus placement policy is not approved', 'Active treasure limit reached', 'Publication limit reached',
+  'Upload cancelled.',
 ])
 const failure = (e: unknown) => e instanceof Error && safeErrors.has(e.message)
   ? e.message : 'The request could not be completed. Check your connection and retry.'
@@ -38,6 +39,7 @@ export function LiveCreation() {
 }
 
 function NewTreasure() {
+  const imageUpload = useImageUpload()
   const live = useLive(), { pathname } = useLocation(), navigate = useNavigate()
   const step = pathname.endsWith('/location') ? 2 : pathname.endsWith('/review') ? 3 : 1
   const [draft, setDraft] = useState<Draft>(() => ({ title: '', category: 'Ceramic', story: '', clues: [''],
@@ -78,7 +80,7 @@ function NewTreasure() {
       if (draft.image) {
         if (uploaded.current?.image === draft.image) photo = uploaded.current.id
         else {
-          photo = await uploadWithProgress('treasure-photos', await imageBlob(draft.image), live.session, setProgress)
+          photo = await imageUpload.upload('treasure-photos', draft.image, live.session, setProgress)
           uploaded.current = { image: draft.image, id: photo }
         }
       }
@@ -151,6 +153,8 @@ function NewTreasure() {
         <label className="check-row"><input type="checkbox" checked={safe} onChange={e => setSafe(e.target.checked)} /> Safe, publicly accessible placement confirmed</label>
       </>}
       <ErrorMessage>{error}</ErrorMessage>
+      {imageUpload.uploading && <><p role="status">{imageUpload.retryMessage || 'Uploading photograph…'}</p>
+        <Button variant="secondary" onClick={imageUpload.cancel}>Cancel upload</Button></>}
     </form>
   </Screen>
 }
@@ -200,6 +204,7 @@ export function LiveReport() {
 }
 
 export function LiveClaim() {
+  const imageUpload = useImageUpload()
   const { id } = useParams(), { treasures, account, now } = useDemo(), live = useLive(), navigate = useNavigate()
   const t = treasures.find(x => x.id === id)
   const [code, setCode] = useState(''), [proof, setProof] = useState(''), [error, setError] = useState('')
@@ -213,7 +218,7 @@ export function LiveClaim() {
       let proofId: string | undefined
       if (proof) {
         if (uploaded.current?.image === proof) proofId = uploaded.current.id
-        else { proofId = await uploadWithProgress('discovery-proofs', await imageBlob(proof), live.session, setProgress); uploaded.current = { image: proof, id: proofId } }
+        else { proofId = await imageUpload.upload('discovery-proofs', proof, live.session, setProgress); uploaded.current = { image: proof, id: proofId } }
       }
       const result = await live.backend.discovery.claim(id, code.trim(), proofId)
       if (!result.ok) throw new Error(result.error === 'Try again later' ? 'Too many attempts. Try again later.' : 'Unable to claim. Check the code and availability.')
@@ -227,6 +232,8 @@ export function LiveClaim() {
       <Field label="Discovery code" type="password" autoComplete="off" value={code} onChange={e => setCode(e.target.value)} required />
       <PhotoPicker value={proof} onChange={setProof} label="Proof photograph (optional)" />
       {busy && <p role="status">Uploading or verifying · {progress}%</p>}<ErrorMessage>{error}</ErrorMessage>
+      {imageUpload.uploading && <><p role="status">{imageUpload.retryMessage || 'Uploading photograph…'}</p>
+        <Button variant="secondary" onClick={imageUpload.cancel}>Cancel upload</Button></>}
     </form>
   </Screen>
 }

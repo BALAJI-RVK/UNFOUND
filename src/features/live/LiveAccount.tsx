@@ -7,7 +7,7 @@ import { ActionLink, ErrorMessage, Screen } from '../../components/Screen'
 import { Button, Field } from '../../components/ui'
 import { useDemo } from '../../demo/context'
 import { useLive } from '../../services/live/LiveProvider'
-import { uploadWithProgress, imageBlob } from '../../services/live/uploads'
+import { useImageUpload } from '../../services/live/uploads'
 import { PhotoPicker } from '../treasures/CreationFlow'
 import { AccessForm, ConfirmAction, LiveOnboarding } from './Onboarding'
 import { onboarding } from '../../services/onboarding'
@@ -105,6 +105,7 @@ export function Membership() {
 }
 
 export function LiveProfile() {
+  const imageUpload = useImageUpload()
   const live = useLive(), { account } = useDemo(), navigate = useNavigate(), query = useQueryClient()
   const [name, setName] = useState(account?.name ?? ''), [avatar, setAvatar] = useState('')
   const [busy, setBusy] = useState(false), [progress, setProgress] = useState(0), [error, setError] = useState(''), [notice, setNotice] = useState('')
@@ -115,7 +116,7 @@ export function LiveProfile() {
     try {
       await live.backend.profile.updateName(account.id, name.trim())
       if (avatar) {
-        const id = await uploadWithProgress('avatars', await imageBlob(avatar), live.session, setProgress)
+        const id = await imageUpload.upload('avatars', avatar, live.session, setProgress)
         await live.backend.profile.setAvatar(id); setAvatar('')
       }
       await live.refresh(); setNotice('Profile saved.')
@@ -140,6 +141,8 @@ export function LiveProfile() {
       <PhotoPicker label="Profile photograph" value={avatar} onChange={setAvatar} maxBytes={30000} />
       <ErrorMessage>{error}</ErrorMessage>{notice && <p role="status">{notice}</p>}
       <Button type="submit" disabled={busy}>{busy ? `Saving… ${progress}%` : 'Save profile'}</Button>
+      {imageUpload.uploading && <><p role="status">{imageUpload.retryMessage || 'Uploading photograph…'}</p>
+        <Button variant="secondary" onClick={imageUpload.cancel}>Cancel upload</Button></>}
     </form>
     <button className="row-link" onClick={() => void logout()}><LogOut size={18} /> Sign out</button>
   </main>

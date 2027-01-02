@@ -61,7 +61,7 @@ Deno.serve(async request => {
   const headers: Record<string, string> = {
     'Cache-Control': 'no-store',
     'Vary': 'Origin',
-    'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-image-kind, x-client-info',
+    'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-image-kind, x-image-request, x-client-info',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
   }
   if (origin && origins.has(origin)) headers['Access-Control-Allow-Origin'] = origin
@@ -100,13 +100,27 @@ Deno.serve(async request => {
   if (action !== 'upload') return reply({ error: 'Not found' }, 404)
   const bucket = request.headers.get('x-image-kind') ?? ''
   if (!buckets.includes(bucket)) return reply({ error: 'Invalid image kind' }, 400)
-  const reserved = await userClient.rpc('reserve_image_upload', { p_bucket: bucket })
-  const reservation = reserved.data as Reservation | null
-  if (reserved.error || !reservation) return reply({ error: 'Upload not permitted or quota exceeded' }, 429)
+  const requestId = request.headers.get('x-image-request') ?? crypto.randomUUID()
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
+    return reply({ error: 'Invalid upload request' }, 400)
+  }
+  let input: Uint8Array
+  try { input = await boundedBody(request, MAX_INPUT_BYTES) }
+  catch { return reply({ error: 'Invalid image input' }, 400) }
+  const hash = await crypto.subtle.digest('SHA-256', input)
+  const digest = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('')
+  const reserved = await userClient.rpc('reserve_image_upload_once', {
+    p_bucket: bucket, p_request: requestId, p_digest: digest,
+  })
+  const reservation = reserved.data as (Reservation & { state: string }) | null
+  if (reserved.error) return reply({ error: 'Upload temporarily unavailable' }, 503)
+  if (!reservation) return reply({ error: 'Upload not permitted or quota exceeded' }, 429)
+  if (reservation.state === 'ready') return reply({ id: reservation.id }, 200)
+  if (reservation.state === 'conflict') return reply({ error: 'Upload request conflict' }, 409)
+  if (reservation.state !== 'new') return reply({ error: 'Upload processing' }, 503)
   let stage = 'input'
   try {
     await cleanupUser(user)
-    const input = await boundedBody(request, MAX_INPUT_BYTES)
     stage = 'processing'
     const image = await processImage(input, bucket === 'avatars' ? 30_000 : 150_000)
     stage = 'storage'
@@ -126,6 +140,6 @@ Deno.serve(async request => {
     if (stage !== 'input') console.error('image-service failure', stage, error instanceof Error ? error.name : 'unknown')
     // If deletion fails the durable cleanup record remains for a later retry.
     try { await removeReservation(reservation, user) } catch { /* retry through cleanup */ }
-    return reply({ error: 'Image rejected or processing unavailable' }, 400)
+    return reply({ error: 'Image rejected or processing unavailable' }, stage === 'processing' ? 400 : 503)
   }
 })
