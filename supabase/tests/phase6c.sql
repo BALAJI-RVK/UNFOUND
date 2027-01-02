@@ -50,7 +50,7 @@ do $$ declare z jsonb; pub jsonb; begin
     where x->>'building'='Fictional review' and x->>'floor'='Mezzanine')<>1 then raise exception 'Duplicate request'; end if;
   insert into result select 'request',x from public.indoor_place_queue('10000000-0000-4000-8000-000000000003') x
     where x->>'building'='Fictional review' and x->>'floor'='Mezzanine';
-  if public.preview_treasure_zone('10000000-0000-4000-8000-000000000003',1,1,30) is not null then raise exception 'Outside zone accepted'; end if;
+  if public.preview_treasure_zone('10000000-0000-4000-8000-000000000003',1,1,30)->>'error' is distinct from 'outside_boundary' then raise exception 'Outside zone accepted'; end if;
   if has_function_privilege('authenticated','public.publish_treasure(uuid,jsonb)','execute') or
     has_function_privilege('authenticated','public.publish_treasure_once_internal(uuid,uuid,jsonb)','execute') then raise exception 'Internal publisher exposed'; end if;
 end $$;
@@ -76,7 +76,7 @@ do $$ begin
 end $$;
 select set_config('request.jwt.claim.sub','96100000-0000-4000-8000-000000000003',true);
 do $$ begin
-  if public.preview_treasure_zone('10000000-0000-4000-8000-000000000003',0,0,30) is not null then raise exception 'Unauthorized preview'; end if;
+  if public.preview_treasure_zone('10000000-0000-4000-8000-000000000003',0,0,30)->>'error' is null then raise exception 'Unauthorized preview'; end if;
 exception when raise_exception then if sqlerrm<>'Not authorized' then raise; end if; end $$;
 reset role;
 do $$ begin

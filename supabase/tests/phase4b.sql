@@ -40,7 +40,12 @@ delete from unfound_private.rate_windows where user_id='70000000-0000-4000-8000-
 insert into auth.users(id) values ('70000000-0000-4000-8000-000000000002');
 insert into unfound_private.image_uploads(owner_id,bucket,object_key,reserved_bytes)
 select '70000000-0000-4000-8000-000000000002','treasure-photos',gen_random_uuid()::text,150000
-from generate_series(1,3333);
+from generate_series(1,greatest(0,floor((500000000-
+  (select coalesce(sum(reserved_bytes),0) from unfound_private.image_uploads)-30000)/150000.0)::integer));
+insert into unfound_private.image_uploads(owner_id,bucket,object_key,reserved_bytes)
+select '70000000-0000-4000-8000-000000000002','avatars',gen_random_uuid()::text,30000
+from generate_series(1,greatest(0,floor((500000000-
+  (select coalesce(sum(reserved_bytes),0) from unfound_private.image_uploads)-30000)/30000.0)::integer));
 set local role authenticated;
 select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000001',true);
 do $$ begin

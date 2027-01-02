@@ -65,7 +65,7 @@ do $$ declare result jsonb; begin
       '20000000-0000-4000-8000-000000000001','verified');
     raise exception 'Self verification unexpectedly allowed';
   exception when insufficient_privilege then null; end;
-  if public.preview_treasure_zone('40000000-0000-4000-8000-000000000001',1,1,30) is not null
+  if public.preview_treasure_zone('40000000-0000-4000-8000-000000000001',1,1,30)->>'error' is distinct from 'outside_boundary'
     then raise exception 'Outside zone accepted'; end if;
   result := public.publish_treasure_once('40000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001',
     jsonb_build_object('title','Test letter','description','A test description for the hunt',
@@ -109,8 +109,9 @@ do $$ declare tid uuid := (select value::uuid from test_values where key='id');
   if (public.claim_treasure(tid,'WRONG')->>'ok')::boolean then raise exception 'Wrong code accepted'; end if;
   if not (public.claim_treasure(tid,code)->>'ok')::boolean then raise exception 'Claim failed'; end if;
   if (public.claim_treasure(tid,code)->>'ok')::boolean then raise exception 'Duplicate claim accepted'; end if;
-  for i in 1..3 loop attempt := public.claim_treasure(tid,'WRONG'); end loop;
-  if attempt->>'error' <> 'Try again later' then raise exception 'Rate limit not enforced'; end if;
+  -- Claimed targets are rejected before charging the shared active-target budget.
+  attempt := public.claim_treasure(tid,'WRONG');
+  if (attempt->>'ok')::boolean then raise exception 'Claimed target accepted'; end if;
   perform public.report_treasure(tid,'safety','Test report');
 end $$;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',true);

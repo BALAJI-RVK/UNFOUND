@@ -33,6 +33,7 @@ do $$ declare payload jsonb; first jsonb; second jsonb; begin
   payload := jsonb_build_object('title','Fictional letter','description','A fictional test letter',
     'category','Letters','difficulty','Easy','anonymous',true,'placement_type','outdoor',
     'zone_lon',0,'zone_lat',0,'point_lon',0.0001,'point_lat',0,'radius',30,
+    'zone_preview_id',public.preview_treasure_zone('83000000-0000-4000-8000-000000000001',0.0001,0,30)->>'id',
     'expires_at',now()+interval '7 days','safe_placement_confirmed',true,'clues',jsonb_build_array('Public path'));
   first := public.publish_treasure_once('83000000-0000-4000-8000-000000000001','84000000-0000-4000-8000-000000000001',payload);
   second := public.publish_treasure_once('83000000-0000-4000-8000-000000000001','84000000-0000-4000-8000-000000000001',payload);
