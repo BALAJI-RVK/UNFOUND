@@ -41,7 +41,21 @@ export function PwaDiagnostics() {
     } catch { setDetails(d => ({ ...d, diagnostics: 'Unavailable' })) }
     finally { setChecking(false) }
   }
-  useEffect(() => { void Promise.resolve().then(() => refresh()) }, [])
+  useEffect(() => {
+    let active = true
+    const update = () => { if (active) void refresh() }
+    void Promise.resolve().then(update)
+    window.addEventListener('unfound-install-change', update)
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('controllerchange', update)
+      void navigator.serviceWorker.ready.then(update)
+    }
+    return () => {
+      active = false
+      window.removeEventListener('unfound-install-change', update)
+      if ('serviceWorker' in navigator) navigator.serviceWorker.removeEventListener('controllerchange', update)
+    }
+  }, [])
   return <aside className="pwa-diagnostics" aria-label="PWA diagnostics">
     <strong>Installation diagnostics</strong>
     <dl>{Object.entries(details).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>

@@ -230,7 +230,7 @@ function NewTreasure() {
           <Field label="Permitted room (optional)" value={draft.place.room} maxLength={100} onChange={e => { changeLocation(); place({ room: e.target.value }) }} />
           {(customBuilding || customFloor || requestedFloor) && !(customBuilding && live.admin && campusId === ownerLabId) && <><Button variant="secondary" onClick={() => void requestPlace()}>Request location review</Button>
             <p className="muted" role="status">{requestMessage || 'New buildings and levels require administrator approval before publishing.'}</p>
-            {savePending && <p className="muted">Your pending draft is saved on this device for up to 7 days. Return here after review to select the approved location.</p>}
+            {savePending && <p className="muted">Your pending draft is available in this browser for 7 days. Return here after review to select the approved location.</p>}
             {savePending && <Button variant="secondary" onClick={() => void live.refresh()}>Refresh approved buildings</Button>}</>}
         </>}
         {confirmed && <p role="status">Location confirmed. Continue to review your treasure.</p>}

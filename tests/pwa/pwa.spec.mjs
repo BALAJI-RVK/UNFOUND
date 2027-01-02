@@ -64,3 +64,9 @@ test('reports the running worker and checks updates only in diagnostic mode', as
   await diagnostics.getByRole('button', { name: 'Check for updates' }).click()
   await expect(diagnostics).toContainText('Update check completed')
 })
+
+test('diagnostics update when the first worker takes control', async ({ page }) => {
+  await page.goto('/explore?pwa-debug=1')
+  const diagnostics = page.getByLabel('PWA diagnostics')
+  await expect(diagnostics).toContainText('unfound-shell-', { timeout: 15000 })
+})
