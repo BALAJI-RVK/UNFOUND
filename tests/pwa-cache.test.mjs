@@ -3,6 +3,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { runInNewContext } from 'node:vm'
+import { env } from 'node:process'
+import { publicShell } from '../src/pwa/vite-pwa.mjs'
 
 test('service worker intercepts only public static paths and never caches credentials', async () => {
   const template = await readFile('src/pwa/service-worker-template.js', 'utf8')
@@ -33,4 +35,22 @@ test('service worker intercepts only public static paths and never caches creden
   await dispatch('https://example.test/assets/app.js')
   assert.equal(saved.at(-1), '/assets/app.js')
   assert.equal(fetched.length, 1)
+})
+
+test('Pages release metadata contains only a valid public commit ID', () => {
+  const previous = env.CF_PAGES_COMMIT_SHA
+  function emitted() {
+    const files = []
+    publicShell().generateBundle.call({ emitFile: file => files.push(file) }, {}, {})
+    return files.find(file => file.fileName === 'release.json')
+  }
+  try {
+    env.CF_PAGES_COMMIT_SHA = 'a'.repeat(40)
+    assert.equal(JSON.parse(emitted().source).commit, 'a'.repeat(40))
+    env.CF_PAGES_COMMIT_SHA = 'invalid'
+    assert.equal(emitted(), undefined)
+  } finally {
+    if (previous === undefined) delete env.CF_PAGES_COMMIT_SHA
+    else env.CF_PAGES_COMMIT_SHA = previous
+  }
 })

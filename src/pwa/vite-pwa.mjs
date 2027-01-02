@@ -1,12 +1,18 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { env } from 'node:process'
 
 export function publicShell() {
   return {
     name: 'unfound-public-shell',
     apply: 'build',
     generateBundle(_options, bundle) {
+      // Publish only the public commit ID supplied by Pages for release checks.
+      if (/^[0-9a-f]{40}$/i.test(env.CF_PAGES_COMMIT_SHA ?? '')) {
+        this.emitFile({ type: 'asset', fileName: 'release.json',
+          source: JSON.stringify({ commit: env.CF_PAGES_COMMIT_SHA }) + '\n' })
+      }
       const publicFiles = ['/manifest.webmanifest', '/maps/klu-osm.geojson', '/maps/klu-verified-overlay.geojson',
         ...readdirSync(resolve('public/icons')).map(n => '/icons/' + n),
         ...readdirSync(resolve('public/artworks')).map(n => '/artworks/' + n)]
