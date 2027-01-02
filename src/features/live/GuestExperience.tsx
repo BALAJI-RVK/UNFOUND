@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
@@ -11,6 +11,8 @@ import { Explore } from '../explore/Explore'
 import { Details, ArtworkRow } from '../treasures/Details'
 import { currentPosition, guestRequest, openGuest, type GuestSession } from '../../services/access-gateway'
 import { cardToTreasure, parseCards } from '../../services/live/models'
+import { useGeolocation, type LocationFix } from '../../geo/location'
+import { distance } from '../../geo/geometry'
 
 const campus = import.meta.env.VITE_UNFOUND_CAMPUS_ID || '10000000-0000-4000-8000-000000000002'
 const unavailable = () => { throw new Error('This action requires a creator account.') }
@@ -34,25 +36,74 @@ export function GuestExperience() {
   const [now, setNow] = useState(Date.now)
   const [discoveries, setDiscoveries] = useState<Discovery[]>([])
   const [busy, setBusy] = useState(false), [message, setMessage] = useState('')
+  const location = useGeolocation()
+  const lastAttempt = useRef<LocationFix | null>(null)
+  const inFlight = useRef(false)
+  const generation = useRef(0)
+  const lastCheck = useRef<LocationFix | null>(null)
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000)
     return () => window.clearInterval(timer)
   }, [])
-  async function renew() {
-    if (busy) return
+  const renew = useCallback(async (known?: LocationFix) => {
+    if (inFlight.current) return
+    inFlight.current = true
+    const current = generation.current
     setBusy(true); setMessage('')
     try {
-      const fix = await currentPosition()
+      const fix = known ? { coords: { longitude: known.position[0], latitude: known.position[1], accuracy: known.accuracy },
+        timestamp: known.timestamp } : await currentPosition()
+      lastAttempt.current = { position: [fix.coords.longitude, fix.coords.latitude], accuracy: fix.coords.accuracy, timestamp: fix.timestamp }
       const result = await openGuest(campus, fix, session ?? undefined)
+      if (current !== generation.current) {
+        if ('session' in result && result.session) {
+          try { await guestRequest(result.session, 'close') } catch { /* The session will expire. */ }
+        }
+        return
+      }
       if (!('session' in result) || !result.session) {
+        if (session) {
+          query.removeQueries({ queryKey: ['guest', session.cacheId] }); setSession(null)
+          void guestRequest(session, 'close').catch(() => { /* Expiration still bounds the session. */ })
+        }
+        lastCheck.current = null
         setMessage(result.eligibility === 'outside' ? 'You appear to be outside the approved campus area.' :
           'Campus proximity is uncertain or the boundary is not approved. Try again when location is clearer.')
         return
       }
       if (session) query.removeQueries({ queryKey: ['guest', session.cacheId] })
+      lastCheck.current = { position: [fix.coords.longitude, fix.coords.latitude], accuracy: fix.coords.accuracy, timestamp: fix.timestamp }
       setSession(result.session)
-    } catch (e) { setMessage(errorText(e)) } finally { setBusy(false) }
-  }
+    } catch (e) {
+      if (session) { query.removeQueries({ queryKey: ['guest', session.cacheId] }); setSession(null) }
+      setMessage(errorText(e))
+    } finally { inFlight.current = false; setBusy(false) }
+  }, [session, query])
+  useEffect(() => {
+    if (!/permission denied|unavailable|timed out|monitoring stopped|requires a secure/i.test(location.message) ||
+      (!session && !inFlight.current)) return
+    generation.current++
+    if (session) {
+      void guestRequest(session, 'close').catch(() => {})
+      query.removeQueries({ queryKey: ['guest', session.cacheId] })
+      queueMicrotask(() => setSession(null))
+    }
+    lastAttempt.current = null
+  }, [location.message, session, query])
+  useEffect(() => {
+    const fix = location.fix, previous = lastAttempt.current
+    if (session || !fix || location.mode !== 'device') return
+    const elapsed = previous ? fix.timestamp - previous.timestamp : 0
+    if (!previous || elapsed >= 60_000 && (elapsed >= 300_000 || distance(fix.position, previous.position) >= 25))
+      void renew(fix)
+  }, [session, location.fix, location.mode, renew])
+  useEffect(() => {
+    const fix = location.fix, previous = lastCheck.current
+    if (!session || !fix || !previous || location.mode !== 'device' || Date.now() - fix.timestamp > 30_000) return
+    const elapsed = fix.timestamp - previous.timestamp
+    if (elapsed >= 60_000 && (elapsed >= 300_000 || distance(fix.position, previous.position) >= 100 || fix.accuracy > 100))
+      void renew(fix)
+  }, [session, location.fix, location.mode, renew])
   async function close() {
     if (session) {
       try { await guestRequest(session, 'close') } catch { /* Local removal still ends this session. */ }
@@ -86,19 +137,23 @@ export function GuestExperience() {
     })),
   }
   const treasures = ids.map(c => cardToTreasure(c, 'guest', names, photoUrls.get(c.id)))
-  const gate = <main className="content-page auth-page"><h1>Explore on campus</h1>
-    <p className="muted">Check your location to open a short guest session. GPS indicates proximity, not student identity.</p>
-    <Button disabled={busy} onClick={() => void renew()}>{busy ? 'Checking location…' : 'Check campus proximity'}</Button>
-    <ErrorMessage>{message}</ErrorMessage><p className="muted">Guest discoveries can be lost when this page is reloaded.</p>
-    <Link className="row-link" to="/auth">Creator or administrator sign in</Link></main>
+  const gate = <aside className="location-gate" aria-label="Campus access">
+    <div><strong>Explore on campus</strong>
+      <p className="muted">Check proximity to see treasures. GPS does not verify student identity.</p>
+      {(message || location.message) && <p role="status">{message || location.message}</p>}</div>
+    <div className="chips"><Button disabled={busy} onClick={() => {
+      if (!location.fix && location.mode === 'off') location.startDevice()
+      else void renew()
+    }}>{busy ? 'Checking location…' : location.fix ? 'Check campus proximity' : 'Enable location'}</Button>
+    <Link className="row-link" to="/auth">Creator sign in</Link></div></aside>
   const guarded = (children: ReactNode) => !session ? gate : cards.isPending
     ? <p role="status">Loading treasures…</p> : cards.error
       ? <main className="content-page"><ErrorMessage>Unable to load campus treasures.</ErrorMessage>
         <Button onClick={() => void cards.refetch()}>Retry</Button></main> : children
   const content = <Routes><Route element={<Shell guest />}>
     <Route index element={<Navigate to="/explore" replace />} />
-    <Route path="explore" element={guarded(<Explore />)} />
-    <Route path="explore/list" element={guarded(<Explore list />)} />
+    <Route path="explore" element={session ? guarded(<Explore />) : <Explore accessNotice={gate} />} />
+    <Route path="explore/list" element={session ? guarded(<Explore list />) : <Explore list accessNotice={gate} />} />
     <Route path="treasures/:id" element={guarded(<Details reportContent={<GuestReport />} />)} />
     <Route path="claim/:id" element={guarded(<GuestClaim />)} />
     <Route path="discovery/success" element={<GuestSuccess />} />
@@ -114,7 +169,7 @@ export function GuestExperience() {
   </Route></Routes>
   return <ViewProvider value={{ account: { id: 'guest', name: 'Guest', handle: '', role: 'student' },
     treasures, claims: [], reports: [], credit: true, service: disabled, now, mode: 'live',
-    campusName: 'Campus', canPublish: false, guest: true }}>
+    campusName: 'Campus', canPublish: false, guest: true, proximityChecked: !!session }}>
     {session ? <Context.Provider value={{ session, refresh: async () => { await cards.refetch() }, discoveries,
       record: d => setDiscoveries(old => [d, ...old.filter(x => x.id !== d.id)]), renew, close }}>{content}</Context.Provider> : content}
   </ViewProvider>

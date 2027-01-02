@@ -3,13 +3,13 @@ import { useLocation } from 'react-router'
 import { simulatedPosition } from './campus'
 import { type LngLat, validPosition } from './geometry'
 
-export type LocationFix = { position: LngLat; accuracy: number }
+export type LocationFix = { position: LngLat; accuracy: number; timestamp: number }
 type LocationState = {
   mode: 'simulated' | 'device' | 'off'; fix: LocationFix | null; message: string
   startDevice: () => void; simulate: () => void; stop: () => void
 }
 const Context = createContext<LocationState | null>(null)
-const demoFix = (): LocationFix => ({ position: [...simulatedPosition], accuracy: 18 })
+const demoFix = (): LocationFix => ({ position: [...simulatedPosition], accuracy: 18, timestamp: Date.now() })
 export function LocationProvider({ children, demo = true }: { children: ReactNode; demo?: boolean }) {
   const { pathname } = useLocation()
   const [sessionPath, setSessionPath] = useState(pathname)
@@ -22,6 +22,7 @@ export function LocationProvider({ children, demo = true }: { children: ReactNod
   }
   const watch = useRef<number | null>(null)
   const generation = useRef(0)
+  const requested = useRef(false)
   const clear = useCallback(() => {
     generation.current++
     if (watch.current !== null && navigator.geolocation) navigator.geolocation.clearWatch(watch.current)
@@ -40,7 +41,7 @@ export function LocationProvider({ children, demo = true }: { children: ReactNod
       if (generation.current !== current) return
       const position: LngLat = [p.coords.longitude, p.coords.latitude]
       if (!validPosition(position) || !Number.isFinite(p.coords.accuracy) || p.coords.accuracy < 0) return
-      setFix({ position, accuracy: p.coords.accuracy }); setMessage('')
+      setFix({ position, accuracy: p.coords.accuracy, timestamp: p.timestamp }); setMessage('')
     }, error => {
       if (generation.current !== current) return
       setFix(null)
@@ -50,14 +51,29 @@ export function LocationProvider({ children, demo = true }: { children: ReactNod
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 })
   }, [clear])
   useEffect(() => {
-    // A route change ends the session, including map/list switches.
-    return clear
-  }, [pathname, clear])
-  useEffect(() => {
-    const onVisibility = () => { if (document.hidden) stop() }
+    let cancelled = false
+    const explore = pathname === '/explore' || pathname === '/explore/list' || pathname === '/'
+    async function initialize() {
+      if (demo || !explore || document.hidden || !window.isSecureContext || !navigator.geolocation) return
+      try {
+        const permission = await navigator.permissions?.query({ name: 'geolocation' })
+        if (cancelled || document.hidden) return
+        if (permission?.state === 'granted') startDevice()
+        else if (permission?.state === 'prompt' && !requested.current) {
+          requested.current = true
+          startDevice()
+        } else if (permission?.state === 'denied') setMessage('Location permission denied. You can browse the map or enable location in browser settings.')
+        else if (!permission) setMessage('Enable location to check campus proximity.')
+      } catch { if (!cancelled) setMessage('Enable location to check campus proximity.') }
+    }
+    function onVisibility() {
+      if (document.hidden) stop()
+      else void initialize()
+    }
+    void initialize()
     document.addEventListener('visibilitychange', onVisibility)
-    return () => document.removeEventListener('visibilitychange', onVisibility)
-  }, [stop])
+    return () => { cancelled = true; clear(); document.removeEventListener('visibilitychange', onVisibility) }
+  }, [pathname, demo, clear, startDevice, stop])
   return <Context.Provider value={{ mode, fix, message, startDevice, simulate, stop }}>{children}</Context.Provider>
 }
 export function useGeolocation() {

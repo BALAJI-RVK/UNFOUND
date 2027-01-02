@@ -97,9 +97,9 @@ async function browserJourney(treasure) {
   const page = await context.newPage()
   stage = 'browser gate'
   await page.goto('http://127.0.0.1:5174/explore')
-  await page.getByRole('button',{ name:'Check campus proximity' }).click()
+  await page.getByRole('link',{ name:'List',exact:true }).click()
   stage = 'browser list'
-  await page.getByRole('link',{ name:'List',exact:true }).click({ timeout:30000 })
+  await page.locator('.list-card').filter({ hasText:'Fictional third letter' }).waitFor({ timeout:30000 })
   stage = 'browser detail'
   await page.locator('.list-card').filter({ hasText:'Fictional third letter' }).click()
   await page.getByText('Field clues').waitFor()
