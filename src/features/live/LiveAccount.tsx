@@ -147,14 +147,14 @@ export function LiveProfile() {
 
 export function LiveModeration() {
   const live = useLive(), [tab, setTab] = useState<'reports' | 'onboarding'>('reports')
-  const [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  const [error, setError] = useState(''), [busy, setBusy] = useState(false), [notice, setNotice] = useState('')
   const uid = live.session?.user.id, campus = live.campus?.id
   const reports = useQuery({ queryKey: ['live', uid, 'reports', campus],
     queryFn: () => live.backend.moderation.queue(campus!), enabled: !!campus && live.admin && tab === 'reports' })
   async function act(fn: () => Promise<unknown>) {
     if (busy) return
     setBusy(true); setError('')
-    try { await fn(); await live.refresh() } catch { setError('Review failed. Check your access and retry.') } finally { setBusy(false) }
+    try { await fn(); await live.refresh(); setNotice('Report updated.') } catch { setError('Review failed. Check your access and retry.') } finally { setBusy(false) }
   }
   if (!live.admin || !campus) return <Screen title="Moderation" back="/profile"><p role="alert">Administrator access required.</p></Screen>
   return <Screen title="Moderation" back="/profile"><div className="chips">
@@ -162,6 +162,7 @@ export function LiveModeration() {
     <Button variant={tab === 'onboarding' ? 'primary' : 'secondary'} onClick={() => setTab('onboarding')}>Student access</Button></div>
     {tab === 'onboarding' && uid && live.session ? <LiveOnboarding campus={campus} user={uid} jwt={live.session.access_token} /> : <>
     <ErrorMessage>{error}</ErrorMessage>
+    {notice && <p role="status">{notice}</p>}
     {reports.isPending && <p role="status">Loading review queue…</p>}
     {reports.error && <><ErrorMessage>Unable to load the queue.</ErrorMessage><Button variant="secondary" onClick={() => void reports.refetch()}>Retry</Button></>}
     {reports.data?.filter(r => r.status === 'open').map(r => <article className="outlined management-card" key={r.id}>
@@ -169,7 +170,9 @@ export function LiveModeration() {
       <Link to={`/treasures/${r.treasure_id}`}>View listing</Link>
       <div className="chips"><Button variant="secondary" disabled={busy} onClick={() => void act(() => live.backend.moderation.resolve(r.id, 'dismissed', 'Administrator review'))}>Dismiss</Button>
         <ConfirmAction label="Remove listing" title="Remove listing?" description="This hides the listing from campus discovery."
-          disabled={busy} action={async () => { await live.backend.moderation.resolve(r.id, 'removed', 'Administrator review'); await live.refresh() }} />
+        disabled={busy} action={async () => {
+          await live.backend.moderation.resolve(r.id, 'removed', 'Administrator review'); await live.refresh(); setNotice('Listing removed.')
+        }} />
       </div>
     </article>)}
     {!reports.isPending && !reports.error && (reports.data?.filter(x => x.status === 'open').length ?? 0) === 0 &&

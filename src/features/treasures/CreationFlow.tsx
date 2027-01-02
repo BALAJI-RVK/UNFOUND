@@ -102,6 +102,15 @@ export function CreationFlow() {
         <div className="outlined"><small>Discovery code · Creator copy</small><p className="code-note">{existing ? existing.code : 'Generated on publish'}</p><p className="muted">Record the code from the confirmation screen and place it with the artwork.</p></div>
         <div className="photo-preview"><img src={draft.image || '/artworks/terracotta.jpg'} alt="" /><span><small className="accent">{draft.category} · {draft.difficulty}</small><strong>{draft.title || 'Untitled'}</strong></span></div>
         <p>{draft.story}</p><p className="muted">{draft.place.mode === 'outdoor' ? `Outdoor · ${draft.place.radius} m search zone` : `${draft.place.building} · Floor ${draft.place.floor}`}</p>
+        <div className="review-facts"><strong>Publication details</strong>
+          <p>{draft.difficulty} · {draft.anonymous ? 'Anonymous creator' : 'Creator credited'}</p>
+          <p>Expires {new Date(draft.expires).toLocaleDateString()}</p>
+          <div><strong>Field clues</strong>{draft.clues.filter(c => c.trim()).map((c, i) => <p key={i}>{i + 1}. {c}</p>)}</div>
+          {draft.place.mode === 'indoor' && draft.place.room && <p>Permitted room · {draft.place.room}</p>}
+          <Link className="row-link" to={`/hide${suffix}`}>Edit story and settings</Link>
+          <Link className="row-link" to={`/hide/location${suffix}`}>Edit location</Link>
+        </div>
+        <p className="muted">Use a safe public area. Keep paths clear and avoid restricted spaces.</p>
         <label className="check-row"><input type="checkbox" checked={safe} onChange={e => setSafe(e.target.checked)} /> Safe, publicly accessible placement confirmed</label>
       </>}
       <ErrorMessage>{error}</ErrorMessage>

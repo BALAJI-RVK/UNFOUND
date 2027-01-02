@@ -126,6 +126,7 @@ function NewTreasure() {
             }} /></div>
           <p className="muted" role="status">Public center {zoneChosen ? 'selected' : 'needed'} · Private point {privatePoint ? 'selected' : 'needed'}</p>
           <label className="field">Public search radius · {draft.place.radius} m<input type="range" min="5" max="100" value={draft.place.radius} onChange={e => place({ radius: Number(e.target.value) })} /></label>
+          <p className="muted">Start with 25–50 m. The search radius describes the hunt, while device accuracy describes the location estimate.</p>
         </> : <>
           <label className="field">Building<select value={draft.place.building} onChange={e => chooseBuilding(e.target.value)}>
             <option value="">Select approved building</option>{live.names.buildings.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
@@ -137,6 +138,15 @@ function NewTreasure() {
       {step === 3 && <>
         <div className="photo-preview"><img src={draft.image || '/artworks/placeholder.svg'} alt="" /><span><small className="accent">{draft.category} · {draft.difficulty}</small><strong>{draft.title}</strong></span></div>
         <p>{draft.story}</p><p className="muted">{draft.place.mode === 'outdoor' ? `Outdoor · ${draft.place.radius} m search zone` : `${building?.name} · Floor ${floors.find(f => f.id === draft.place.floor)?.label}`}</p>
+        <div className="review-facts"><strong>Publication details</strong>
+          <p>{draft.difficulty} · {draft.anonymous ? 'Anonymous creator' : 'Creator credited'}</p>
+          <p>Expires {new Date(draft.expires).toLocaleDateString()} · {confirmClaim ? 'Creator confirms claims' : 'Code confirms claims'}</p>
+          <div><strong>Field clues</strong>{draft.clues.filter(c => c.trim()).map((c, i) => <p key={i}>{i + 1}. {c}</p>)}</div>
+          {draft.place.mode === 'indoor' && draft.place.room && <p>Permitted room · {draft.place.room}</p>}
+          <Link className="row-link" to="/hide">Edit story and settings</Link>
+          <Link className="row-link" to="/hide/location">Edit location</Link>
+        </div>
+        <p className="muted">Use a safe public area. Keep paths clear and avoid restricted spaces.</p>
         <p>Record the discovery code shown after publishing and place it with the treasure.</p>
         <label className="check-row"><input type="checkbox" checked={safe} onChange={e => setSafe(e.target.checked)} /> Safe, publicly accessible placement confirmed</label>
       </>}

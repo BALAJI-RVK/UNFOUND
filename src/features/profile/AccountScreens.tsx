@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ArrowRight, LogOut, Shield } from 'lucide-react'
 import { ActionLink, ErrorMessage, Screen } from '../../components/Screen'
-import { Button, Overlay } from '../../components/ui'
+import { Button, Overlay, OverlayClose } from '../../components/ui'
 import { useDemo } from '../../demo/context'
 import { accounts, statuses, type Status } from '../../demo/store'
 import { ArtworkRow } from '../treasures/Details'
@@ -15,10 +15,10 @@ export function Archive({ extra, more, hasPending = false }: { extra?: ReactNode
   return <main className="content-page archive-page"><h1 className="sr-only">Archive</h1>
     <div className="chips"><Button variant={mine ? 'secondary' : 'primary'} onClick={() => setParams({})}>All finds</Button>
       <Button variant={mine ? 'primary' : 'secondary'} onClick={() => setParams({ mine: '1' })}>My finds</Button></div>
-    {items.map(t => <article className="archive-entry" key={t.id}><Link to={`/treasures/${t.id}`}><img src={t.image} alt={t.title} /></Link>
+    <div className="archive-grid">{items.map(t => <article className="archive-entry" key={t.id}><Link to={`/treasures/${t.id}`}><img src={t.image} alt={t.title} /></Link>
       <small className="accent">{t.category} · {t.place.mode}</small><h2><Link to={`/treasures/${t.id}`}>{t.title}</Link></h2><p>{t.story}</p>
       <small>{claims.some(c => c.treasureId === t.id && c.finderId === account?.id) ? 'Found by you' : 'Community find'}</small>
-    </article>)}
+    </article>)}</div>
     {extra}
     {!items.length && !hasPending && <p role="status">No finds yet. <Link className="accent" to="/explore">Explore treasures</Link></p>}
     {more}
@@ -93,18 +93,29 @@ export function Auth() {
 }
 export function Moderation() {
   const { account, reports, treasures, service } = useDemo()
-  const [tab, setTab] = useState<'Open' | 'Resolved'>('Open'), [error, setError] = useState('')
+  const [tab, setTab] = useState<'Open' | 'Resolved'>('Open'), [error, setError] = useState(''), [notice, setNotice] = useState('')
   if (account?.role !== 'admin') return <Screen title="Moderation" back="/profile"><p role="alert">A demo administrator account is required.</p><ActionLink to="/auth">Switch demo account</ActionLink></Screen>
   const items = reports.filter(r => tab === 'Open' ? r.status === 'Open' : r.status !== 'Open')
   return <Screen title="Moderation" back="/profile">
     <div className="chips">{(['Open', 'Resolved'] as const).map(s => <Button key={s} variant={tab === s ? 'primary' : 'secondary'} onClick={() => setTab(s)}>{s} reports</Button>)}</div>
     <ErrorMessage>{error}</ErrorMessage>
+    {notice && <p role="status">{notice}</p>}
     {items.map(r => <article className="outlined management-card" key={r.id}><small className="accent">{r.reason} · {r.status}</small>
       {treasures.find(t => t.id === r.treasureId) && <ArtworkRow treasure={treasures.find(t => t.id === r.treasureId)!} />}
       <p>{r.details || 'No additional details.'}</p>
-      {r.status === 'Open' && <div className="chips">{(['Dismissed', 'Removed'] as const).map(action => <Button key={action} variant={action === 'Removed' ? 'danger' : 'secondary'} onClick={() => {
-        try { service.moderate(r.id, action); setError('') } catch (err) { setError(err instanceof Error ? err.message : 'Review failed.') }
-      }}>{action === 'Removed' ? 'Remove listing' : 'Dismiss'}</Button>)}</div>}
+      {r.status === 'Open' && <div className="chips">
+        <Button variant="secondary" onClick={() => {
+          try { service.moderate(r.id, 'Dismissed'); setError(''); setNotice('Report dismissed.') }
+          catch (err) { setError(err instanceof Error ? err.message : 'Review failed.') }
+        }}>Dismiss</Button>
+        <Overlay title="Remove listing?" trigger={<Button variant="danger">Remove listing</Button>}>
+          <p>This hides the listing from discovery.</p>
+          <Button variant="danger" onClick={() => {
+            try { service.moderate(r.id, 'Removed'); setError(''); setNotice('Listing removed.') }
+            catch (err) { setError(err instanceof Error ? err.message : 'Review failed.') }
+          }}>Confirm removal</Button><OverlayClose>Cancel</OverlayClose>
+        </Overlay>
+      </div>}
     </article>)}
     {!items.length && <p role="status">No {tab.toLowerCase()} reports.</p>}
   </Screen>
