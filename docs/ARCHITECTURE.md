@@ -1,8 +1,8 @@
 # Architecture proposal
 
-## Proposed access revision
+## Phase 5A.3 access revision
 
-Phase 5A.3 proposes temporary explorer identities, short-lived server-checked campus proximity and manually approved permanent creators. The hosted Auth configuration currently blocks anonymous signup along with public signup. The proposed flow is not implemented. See [Phase 5A.3](PHASE_5A3_ACCESS.md).
+The access gateway issues short-lived, campus-scoped guest capabilities after PostGIS proximity checks. Supabase Auth remains closed to public and anonymous signup and manages permanent creator and administrator accounts. Manual invitations use trusted Auth administration. See [Phase 5A.3](PHASE_5A3_ACCESS.md).
 
 ## Status
 

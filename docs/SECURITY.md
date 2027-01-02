@@ -1,8 +1,8 @@
 # Security and privacy
 
-## Proposed guest and creator separation
+## Guest and creator separation
 
-The revised model requires server-side guest, creator and administrator distinctions. Supabase anonymous identities use the authenticated database role. Proximity is temporary and spoofable, and cannot establish identity. Existing closed-registration controls remain in force. See [Phase 5A.3](PHASE_5A3_ACCESS.md).
+Guest capabilities are verified by the access gateway and service-only RPCs. Guests receive no Auth session or database role. Proximity is temporary and spoofable, and cannot establish identity. Existing closed-registration controls remain in force. See [Phase 5A.3](PHASE_5A3_ACCESS.md).
 
 ## Database and image controls
 
@@ -20,9 +20,9 @@ Treat the browser, uploaded files, GPS and client supplied identifiers as untrus
 
 ## Identity and access
 
-Phase 5A.2 adds a private student access queue, server-verified invitations, current-membership checks and suspension. See [administrator onboarding](PHASE_5A2.md) for retention, operational limits and activation. Email ownership and administrator approval are both required for campus access.
+Phase 5A.2 introduced the private access queue, current-membership checks and suspension. Its [administrator onboarding](PHASE_5A2.md) describes the earlier email-delivery workflow. Phase 5A.3 replaces that workflow with manually verified, single-use invitations.
 
-Confirm the university email domain and eligibility with KL University. Require email confirmation and trusted membership activation. Domain ownership alone may include staff or former students, so define a renewal and revocation process. Disable anonymous sign in for protected access. Never trust editable user metadata for roles. Require stronger authentication for moderators and audit their actions.
+Administrators manually verify creator eligibility before issuing a single-use invitation. Administrative email confirmation permits password login and does not prove mailbox ownership. Keep public and anonymous signup disabled. Define renewal and revocation procedures with the university. Never trust editable user metadata for roles. Require stronger authentication for moderators and audit their actions.
 
 Use RLS for active campus membership and ownership. Keep private placements, email addresses, role grants and code verifiers outside exposed projections. Anonymity hides identity from peers while preserving accountability to authorized moderators. Avoid exposing owner IDs through joins, media paths or claim responses.
 

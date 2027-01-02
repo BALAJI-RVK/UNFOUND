@@ -1,8 +1,8 @@
 # Database schema
 
-## Proposed Phase 5A.3 changes
+## Phase 5A.3 access records
 
-The current schema has no guest proximity entitlement or manual invitation redemption records. A future reviewed migration would need private, expiring entitlements and hashed, revocable invitation records, together with updated grants and RPC checks. Existing migrations remain unchanged. See [Phase 5A.3](PHASE_5A3_ACCESS.md).
+Private guest identities, sessions, nonces and rate windows support scoped capabilities. Claims and reports reference either an Auth user or a guest identity. Manual invitations store token hashes and status, while creator attestations record administrator approval. Service-only functions enforce guest access. See [Phase 5A.3](PHASE_5A3_ACCESS.md).
 
 The versioned SQL in [supabase/migrations](../supabase/migrations) defines the hosted Phase 4A schema. See [verification results](PHASE_4A_VERIFICATION.md) for the deployed inventory. Applied migrations are immutable.
 
