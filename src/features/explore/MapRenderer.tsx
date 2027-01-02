@@ -45,7 +45,6 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
   const [loaded, setLoaded] = useState(false), [failed, setFailed] = useState(false)
   const [view, setView] = useState<MapView>(savedView), [viewMessage, setViewMessage] = useState('')
   const viewRef = useRef(view)
-  const [controls, setControls] = useState(false)
   const ready = loaded
   const location = useGeolocation()
   const { fix, mode } = location
@@ -198,18 +197,13 @@ export function GeographicMap({ treasures, selected, onSelect, onPlace, placemen
     </div>
     {viewMessage && <div className="map-view-message" role="status">{viewMessage}</div>}
     <div className="geo-map-label"><span>{appMode === 'demo' ? 'Provisional campus map' : 'Local map coverage'}</span><small>{mode === 'simulated' ? 'Simulated location' : mode === 'device' ? 'Device location' : 'Location off'}{fix ? ` · ±${Math.round(fix.accuracy)} m` : ''}</small></div>
-    {appMode === 'live' && !fix ? <Button variant="secondary" className="geo-enable" onClick={location.startDevice}>
-      <LocateFixed size={19} /> Enable location</Button> :
-      <Button variant="secondary" className="geo-locate" aria-label="Location options" aria-expanded={controls} onClick={() => setControls(!controls)}><LocateFixed size={19} /></Button>}
-    {controls && <div className="geo-controls">
-      <strong>Location options</strong>
-      <small>Red outlines show search zones. Blue shows device-reported uncertainty.</small>
-      <Button variant="secondary" onClick={location.startDevice}>Use device location</Button>
-      {appMode === 'demo' && <Button variant="secondary" onClick={location.simulate}>Simulated location</Button>}
-      <Button variant="ghost" onClick={location.stop}>Stop location</Button>
-      <Button variant="ghost" onClick={() => { if (fix) map.current?.easeTo({ center: fix.position, duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 400 }); setControls(false) }}>Center on location</Button>
-      <Button variant="ghost" onClick={() => setControls(false)}>Close</Button>
-    </div>}
+    <Button variant="secondary" className="geo-locate" aria-label={fix ? 'Center on my location' : 'Enable location'}
+      title={fix ? 'Center on my location' : 'Enable location'} onClick={() => {
+        if (fix) map.current?.easeTo({ center: fix.position, duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 400 })
+        else if (appMode === 'demo') location.simulate()
+        else if (!location.enabled) location.setEnabled(true)
+        else location.startDevice()
+      }}><LocateFixed size={19} /></Button>
     {(location.message || warning || proximity) && <div className="geo-status" role="status">
       {location.message || (warning ? 'Location uncertainty exceeds the search radius.' :
         proximity ? `${Math.round(proximity.areaDistance)} m to zone · ${Math.round(proximity.centerDistance)} m to center · ${proximity.status}` : '')}

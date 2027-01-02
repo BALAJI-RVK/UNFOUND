@@ -56,9 +56,9 @@ export function ConfirmAction({ label, title, description, action, disabled = fa
   </Dialog.Root>
 }
 
-export function LiveOnboarding({ campus, user, jwt }: { campus: string; user: string; jwt: string }) {
+export function LiveOnboarding({ campus, user, jwt, initialTab = 'requests' }: { campus: string; user: string; jwt: string; initialTab?: 'requests' | 'students' | 'invite' }) {
   const query = useQueryClient()
-  const [tab, setTab] = useState<'requests' | 'students' | 'invite'>('requests')
+  const [tab, setTab] = useState<'requests' | 'students' | 'invite'>(initialTab)
   const [offset, setOffset] = useState(0), [busy, setBusy] = useState(false), [notice, setNotice] = useState(''), [error, setError] = useState('')
   const [link, setLink] = useState(''), [copied, setCopied] = useState(false)
   const key = ['live', user, 'onboarding', campus]

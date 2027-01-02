@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Camera } from 'lucide-react'
 import { Screen, ErrorMessage } from '../../components/Screen'
@@ -10,21 +10,34 @@ import { GeographicMap } from '../explore/GeographicMap'
 import { campus } from '../../geo/campus'
 import { destination, zoneWithin } from '../../geo/geometry'
 
-export function PhotoPicker({ value, onChange, label = 'Artwork photograph', maxBytes = 150_000 }:
-  { value: string; onChange: (s: string) => void; label?: string; maxBytes?: number }) {
-  const [error, setError] = useState(''), [busy, setBusy] = useState(false)
-  return <div className="field"><span>{label}</span>
-    <label className="photo-picker">
-      {value ? <img src={value} alt="Selected photograph preview" /> : <Camera size={24} />}
-      <span>{busy ? 'Compressing image…' : value ? 'Replace photo' : 'Choose photo'}<small>JPEG, PNG or WebP · up to {Math.round(maxBytes / 1000)} KB after compression</small></span>
-      <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={async e => {
-        const file = e.target.files?.[0]; e.target.value = ''; if (!file) return
-        setBusy(true); setError('')
-        try { onChange(await compressImage(file, maxBytes)) } catch (err) { setError(err instanceof Error ? err.message : 'Image could not be processed.') }
-        finally { setBusy(false) }
-      }} />
-    </label><ErrorMessage>{error}</ErrorMessage>
-  </div>
+export function PhotoPicker({ value, onChange, label = 'Artwork photograph', maxBytes = 150_000, avatar }:
+  { value: string; onChange: (s: string) => void; label?: string; maxBytes?: number; avatar?: string }) {
+  const [error, setError] = useState(''), [progress, setProgress] = useState<number | null>(null)
+  const active = useRef<AbortController | null>(null)
+  useEffect(() => () => { active.current?.abort() }, [])
+  async function select(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]; e.target.value = ''; if (!file) return
+    active.current?.abort()
+    const controller = new AbortController(); active.current = controller
+    setProgress(0); setError('')
+    try {
+      const result = await compressImage(file, maxBytes, { signal: controller.signal, progress: setProgress })
+      if (!controller.signal.aborted) onChange(result)
+    } catch (err) {
+      if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'Image could not be processed.')
+    } finally { if (active.current === controller) { active.current = null; setProgress(null) } }
+  }
+  const input = <input type="file" accept="image/jpeg,image/png,image/webp" aria-label={label} disabled={progress !== null} onChange={e => void select(e)} />
+  return <div className="field">{avatar !== undefined ? <label className="avatar-picker" title="Change profile photograph">
+    {value || avatar ? <img className="avatar" src={value || avatar} alt="Profile photograph" /> : <span className="avatar" aria-hidden="true">U</span>}
+    <span className="avatar-camera"><Camera size={17} /></span>{input}
+  </label> : <><span>{label}</span><label className="photo-picker">
+    {value ? <img src={value} alt="Selected photograph preview" /> : <Camera size={24} />}
+    <span>{value ? 'Replace photo' : 'Choose photo'}<small>JPEG, PNG or WebP · up to {Math.round(maxBytes / 1000)} KB after compression</small></span>{input}
+  </label></>}
+    {progress !== null && <div className="chips" role="status"><span>Optimizing photograph · {progress}%</span>
+      <Button variant="ghost" onClick={() => active.current?.abort()}>Cancel</Button></div>}
+    <ErrorMessage>{error}</ErrorMessage></div>
 }
 export function CreationFlow() {
   const { treasures, account, service, credit } = useDemo()
@@ -33,7 +46,7 @@ export function CreationFlow() {
   const editId = params.get('edit')
   const existing = treasures.find(t => t.id === editId && t.creatorId === account?.id && t.status === 'Active')
   const [draft, setDraft] = useState<Draft>(() => existing ? { ...existing } : {
-    title: '', category: 'Ceramic', story: '', clues: [''], difficulty: 'Moderate',
+    title: '', category: 'Letters', story: '', clues: [''], difficulty: 'Moderate',
     anonymous: !credit, image: '', place: defaultPlace(), expires: Date.now() + 30 * 86400000,
   })
   const [error, setError] = useState(''), [safe, setSafe] = useState(false)

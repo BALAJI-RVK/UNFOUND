@@ -324,3 +324,43 @@ input[type=checkbox], input[type=range] { accent-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   .sheet-content { transition: none; }
 }
+
+.install-banner { display: flex; flex: none; align-items: center; gap: 10px; padding: 6px 16px;
+  background: var(--container); border-bottom: 1px solid var(--line); }
+.install-banner img { width: 36px; height: 36px; border-radius: 9px; }
+.install-banner > div { flex: 1; min-width: 0; }
+.install-banner strong, .install-banner small { display: block; }
+.install-banner small, .settings-toggle small { color: var(--muted); }
+.install-dismiss { display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); min-width: 44px; min-height: 44px; }
+.install-banner .button { white-space: nowrap; }
+.settings-page { width: min(680px, 100%); margin-inline: auto; }
+.profile-hero { display: flex; align-items: center; gap: 20px; padding: 14px 0; }
+.profile-hero h2 { font-size: clamp(22px, 5vw, 32px); }
+.profile-hero p { color: var(--muted); margin: 3px 0; }
+.membership-label { color: var(--accent); font-weight: 600; }
+.avatar-picker { position: relative; display: block; width: 88px; height: 88px; cursor: pointer; }
+.avatar-picker .avatar { width: 88px; height: 88px; object-fit: cover; background: var(--container); font-size: 32px; }
+.avatar-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.avatar-picker:focus-within { outline: 2px solid var(--gps); outline-offset: 4px; border-radius: 50%; }
+.avatar-camera { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: 30px; height: 30px;
+  border-radius: 50%; background: var(--ink); color: white; border: 2px solid var(--surface); pointer-events: none; }
+.profile-stats { display: flex; gap: 32px; border-block: 1px solid var(--line); padding: 12px 0; }
+.profile-stats div { display: grid; gap: 2px; }
+.profile-stats strong { font-size: 21px; font-family: var(--font-headline, "Space Grotesk", sans-serif); }
+.profile-stats span { color: var(--muted); }
+.settings-group { margin-top: 20px; display: grid; }
+.settings-group h2 { font-size: 17px; margin-bottom: 5px; }
+.settings-row, .settings-toggle { min-height: 48px; display: flex; align-items: center; gap: 12px; width: 100%;
+  border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); text-align: left; padding: 8px 2px; }
+.settings-row svg:last-child { margin-left: auto; color: var(--muted); }
+.settings-toggle { justify-content: space-between; cursor: pointer; }
+.settings-toggle small { display: block; font-size: 12px; }
+.settings-toggle input { width: 20px; height: 20px; accent-color: var(--accent); }
+.settings-group > .button { justify-self: start; margin-top: 8px; }
+.profile-edit { padding: 12px 0; }
+@media (max-width: 480px) {
+  .install-banner { padding: 4px 8px; gap: 6px; }
+  .install-banner img { width: 30px; height: 30px; }
+  .install-banner small { display: none; }
+  .install-banner .button { padding: 0 8px; font-size: 12px; }
+}

@@ -13,6 +13,8 @@ import { currentPosition, guestRequest, openGuest, type GuestSession } from '../
 import { cardToTreasure, parseCards } from '../../services/live/models'
 import { useGeolocation, type LocationFix } from '../../geo/location'
 import { distance } from '../../geo/geometry'
+import { InstallControl } from '../../pwa/PwaStatus'
+import { LocationSettings } from '../../components/LocationSettings'
 
 const campus = import.meta.env.VITE_UNFOUND_CAMPUS_ID || '10000000-0000-4000-8000-000000000002'
 const unavailable = () => { throw new Error('This action requires a creator account.') }
@@ -159,10 +161,10 @@ export function GuestExperience() {
     <Route path="discovery/success" element={<GuestSuccess />} />
     <Route path="hide/*" element={<Screen title="Creator access"><h1>Hide a treasure</h1>
       <p>Publishing requires an approved creator account.</p><ActionLink to="/auth">Sign in or request creator access</ActionLink></Screen>} />
-    <Route path="profile" element={<main className="content-page"><h1>Guest session</h1>
+    <Route path="profile" element={<main className="content-page settings-page"><h1>Guest profile</h1>
       <p>Guest discoveries may be lost when this page is reloaded. Creator accounts are separate.</p>
-      {session && <><Button disabled={busy} onClick={() => void renew()}>Renew with location</Button>
-        <Button variant="secondary" onClick={() => void close()}>End guest session</Button></>}
+      <section className="settings-group"><h2>Preferences</h2><LocationSettings /><InstallControl /></section>
+      {session && <Button variant="secondary" onClick={() => void close()}>End guest session</Button>}
       <ErrorMessage>{message}</ErrorMessage><Link className="row-link" to="/auth">Creator sign in</Link></main>} />
     <Route path="archive" element={guarded(<GuestArchive discoveries={discoveries} />)} />
     <Route path="*" element={<Navigate to="/explore" replace />} />

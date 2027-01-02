@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import type { ImageKind } from '../backend'
 import { retryUpload } from './upload-retry'
+import { dataUrlBlob, imageLimits } from '../../demo/images'
 
 const cancelled = () => new Error('Upload cancelled.')
 
@@ -53,6 +54,7 @@ export function useImageUpload() {
     setUploading(true)
     try {
       const blob = await imageBlob(dataUrl)
+      if (blob.size > imageLimits[kind]) throw new Error('The processed photograph exceeds the upload limit.')
       return await retryUpload(
         () => send(kind, blob, session, request.current!.id, controller.signal, progress),
         attempt => delay(400 * 2 ** attempt + Math.random() * 400 * 2 ** attempt, controller.signal),
@@ -63,6 +65,5 @@ export function useImageUpload() {
   return { upload, cancel: () => active.current?.abort(), retryMessage, uploading }
 }
 export async function imageBlob(dataUrl: string): Promise<Blob> {
-  if (!/^data:image\/(webp|jpeg|png);base64,/i.test(dataUrl)) throw new Error('Choose an image first.')
-  return (await fetch(dataUrl)).blob()
+  return dataUrlBlob(dataUrl)
 }

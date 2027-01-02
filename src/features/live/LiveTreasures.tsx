@@ -42,7 +42,7 @@ function NewTreasure() {
   const imageUpload = useImageUpload()
   const live = useLive(), { pathname } = useLocation(), navigate = useNavigate()
   const step = pathname.endsWith('/location') ? 2 : pathname.endsWith('/review') ? 3 : 1
-  const [draft, setDraft] = useState<Draft>(() => ({ title: '', category: 'Ceramic', story: '', clues: [''],
+  const [draft, setDraft] = useState<Draft>(() => ({ title: '', category: 'Letters', story: '', clues: [''],
     difficulty: 'Moderate', anonymous: false, image: '', place: defaultPlace(), expires: Date.now() + 30 * 86400000 }))
   const [privatePoint, setPrivatePoint] = useState<LngLat>(), [zoneChosen, setZoneChosen] = useState(false)
   const [target, setTarget] = useState<'zone' | 'private'>('zone'), [safe, setSafe] = useState(false)

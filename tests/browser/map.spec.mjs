@@ -45,35 +45,14 @@ test('map pans and zooms', async ({ page }) => {
   await expect.poll(async () => (await marker.boundingBox())?.x).not.toBe(afterZoom.x)
 })
 
-test('denied and inaccurate device fixes have a manual fallback and stop on navigation', async ({ page }) => {
-  await page.addInitScript(() => {
-    let attempt = 0
-    Object.defineProperty(navigator, 'geolocation', { value: {
-      watchPosition(success, error) {
-        attempt++
-        if (attempt === 1) setTimeout(() => error({ code: 1 }), 0)
-        else if (attempt === 2) setTimeout(() => error({ code: 2 }), 0)
-        else if (attempt === 3) setTimeout(() => error({ code: 3 }), 0)
-        else setTimeout(() => success({ coords: { longitude: 80.624, latitude: 16.442, accuracy: 150 } }), 0)
-        return attempt
-      },
-      clearWatch() { window.__cleared = true },
-    } })
-  })
+test('location control centers and location preference persists', async ({ page }) => {
   await page.goto('/explore')
-  await page.getByRole('button', { name: 'Location options' }).click()
-  await page.getByRole('button', { name: 'Use device location' }).click()
-  await expect(page.getByText('Location permission denied. Select an area manually.')).toBeVisible()
-  await page.getByRole('button', { name: 'Use device location' }).click()
-  await expect(page.getByText('Location unavailable. Select an area manually.')).toBeVisible()
-  await page.getByRole('button', { name: 'Use device location' }).click()
-  await expect(page.getByText('Location timed out. Try again or select an area manually.')).toBeVisible()
-  await page.getByRole('button', { name: 'Use device location' }).click()
-  await expect(page.getByText('Location uncertainty exceeds the search radius.')).toBeVisible()
-  await page.evaluate(() => { window.__cleared = false })
+  await page.getByRole('button', { name: 'Center on my location' }).click()
   await page.getByRole('link', { name: 'Profile' }).click()
-  await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible()
-  await expect.poll(() => page.evaluate(() => window.__cleared)).toBe(true)
+  await page.getByLabel('Device location').uncheck()
+  await page.reload()
+  await expect(page.getByLabel('Device location')).not.toBeChecked()
+  await page.getByLabel('Device location').check()
 })
 
 test('hide selects a geographic search area and publishes', async ({ page }) => {

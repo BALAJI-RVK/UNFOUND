@@ -1,7 +1,7 @@
 import { campus, demoCenters } from '../geo/campus.ts'
 import { zoneWithin, type LngLat } from '../geo/geometry.ts'
 
-export const categories = ['Ceramic', 'Print', 'Sculpture', 'Metalwork', 'Letters', 'Books'] as const
+export const categories = ['Letters', 'Stories', 'Art', 'Objects'] as const
 export const difficulties = ['Easy', 'Moderate', 'Challenging'] as const
 export const statuses = ['Active', 'Claimed', 'Missing', 'Expired'] as const
 export type Category = typeof categories[number]
@@ -35,13 +35,14 @@ const seed = (id: string, title: string, category: Category, radius: number, cen
 })
 export function initialState(): Snapshot {
   const items = [
-    seed('terracotta', 'Terracotta Relief No. 4', 'Ceramic', 30, demoCenters[0], 'Fired from raw stoneware and unglazed so it weathers alongside the courtyard concrete.'),
-    seed('zine', 'South Terrace Zine', 'Print', 30, demoCenters[1], 'A small printed field journal left along the terrace.'),
-    seed('brass', 'Courtyard Brass Plaque', 'Metalwork', 40, demoCenters[2], 'An etched brass study placed near the courtyard.'),
-    seed('basalt', 'East Lawn Monolith', 'Sculpture', 45, demoCenters[3], 'A faceted stone study resting near the lawn.'),
+    seed('terracotta', 'Terracotta Relief No. 4', 'Art', 30, demoCenters[0], 'Fired from raw stoneware and unglazed so it weathers alongside the courtyard concrete.'),
+    seed('zine', 'South Terrace Zine', 'Stories', 30, demoCenters[1], 'A small printed field journal left along the terrace.'),
+    seed('brass', 'Courtyard Brass Plaque', 'Objects', 40, demoCenters[2], 'An etched brass study placed near the courtyard.'),
+    seed('basalt', 'East Lawn Monolith', 'Art', 45, demoCenters[3], 'A faceted stone study resting near the lawn.'),
   ]
   const own = { ...items[2], id: 'personal', title: 'Brass Index Study', image: '/artworks/brass.jpg',
     place: { ...items[2].place, center: demoCenters[4] }, creatorId: 'student', creatorName: accounts[0].name, code: 'UNF-915-K2' }
+  items[3].anonymous = true
   items.push(own, { ...own, id: 'missing', title: 'Terrace Study', status: 'Missing' },
     { ...own, id: 'expired', title: 'Archive Study', status: 'Expired' },
     { ...items[1], id: 'archived', title: 'Field Notes on Stairs', status: 'Claimed' })

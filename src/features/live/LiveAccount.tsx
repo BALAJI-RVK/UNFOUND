@@ -2,15 +2,17 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from '../../lib/validation.ts'
-import { ArrowRight, LogOut, Shield } from 'lucide-react'
+import { Archive, BookOpen, ChevronRight, LogOut, Shield, UserRound, Users } from 'lucide-react'
 import { ActionLink, ErrorMessage, Screen } from '../../components/Screen'
-import { Button, Field } from '../../components/ui'
+import { Button, Field, Overlay } from '../../components/ui'
 import { useDemo } from '../../demo/context'
 import { useLive } from '../../services/live/LiveProvider'
 import { useImageUpload } from '../../services/live/uploads'
 import { PhotoPicker } from '../treasures/CreationFlow'
 import { AccessForm, ConfirmAction, LiveOnboarding } from './Onboarding'
 import { onboarding } from '../../services/onboarding'
+import { InstallControl } from '../../pwa/PwaStatus'
+import { LocationSettings } from '../../components/LocationSettings'
 
 const credentials = z.object({ email: z.email(), password: z.string().min(8) })
 const passwordSchema = z.string().min(8, 'Use at least 8 characters.')
@@ -108,6 +110,7 @@ export function LiveProfile() {
   const imageUpload = useImageUpload()
   const live = useLive(), { account } = useDemo(), navigate = useNavigate(), query = useQueryClient()
   const [name, setName] = useState(account?.name ?? ''), [avatar, setAvatar] = useState('')
+  const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false), [progress, setProgress] = useState(0), [error, setError] = useState(''), [notice, setNotice] = useState('')
   async function save(e: FormEvent) {
     e.preventDefault(); if (busy || !account || !live.session) return
@@ -119,37 +122,53 @@ export function LiveProfile() {
         const id = await imageUpload.upload('avatars', avatar, live.session, setProgress)
         await live.backend.profile.setAvatar(id); setAvatar('')
       }
-      await live.refresh(); setNotice('Profile saved.')
+      await live.refresh(); setNotice('Profile saved.'); setEditing(false)
     } catch (err) { setError(message(err)) } finally { setBusy(false) }
   }
   async function logout() {
     try { await live.backend.auth.logout(); query.clear(); navigate('/auth', { replace: true }) }
     catch { setError('Sign out failed. Check your connection and retry.') }
   }
-  return <main className="content-page profile-page"><h1 className="sr-only">Profile</h1>
-    <div className="profile-intro">{live.avatar ? <img className="avatar" src={live.avatar} alt="" /> :
-      <span className="avatar">{account?.name.split(' ').map(s => s[0]).join('')}</span>}
-      <div><strong>{account?.name}</strong><small>{live.campus?.name} · {live.admin ? 'Administrator' : 'Student'}</small></div></div>
-    <div className="facts two-col"><div><strong>{live.stats.created}</strong>Treasures hidden</div>
-      <div><strong>{live.stats.discovered}</strong>Treasures discovered</div></div>
-    <Link className="row-link" to="/my-treasures">My treasures <ArrowRight size={18} /></Link>
-    <Link className="row-link" to="/archive?mine=1">Discovery history <ArrowRight size={18} /></Link>
-    <Link className="row-link" to="/membership">Campus membership <ArrowRight size={18} /></Link>
-    {live.admin && <Link className="row-link" to="/moderation"><Shield size={18} /> Moderation queue <ArrowRight size={18} /></Link>}
-    <h2>Profile settings</h2><form className="form-stack" onSubmit={save}>
-      <Field label="Display name" value={name} maxLength={80} onChange={e => setName(e.target.value)} required />
-      <PhotoPicker label="Profile photograph" value={avatar} onChange={setAvatar} maxBytes={30000} />
+  return <main className="content-page profile-page settings-page"><h1>Profile</h1>
+    <div className="profile-hero"><PhotoPicker label="Change profile photograph" value={avatar} avatar={live.avatar ?? ''}
+      onChange={setAvatar} maxBytes={30000} />
+      <div><h2>{account?.name}</h2><p>{live.campus?.name}</p><small className="membership-label">{live.admin ? 'Administrator' : 'Verified student'}</small></div></div>
+    <div className="profile-stats"><div><strong>{live.stats.created}</strong><span>Hidden</span></div>
+      <div><strong>{live.stats.discovered}</strong><span>Discovered</span></div></div>
+    {(editing || avatar) && <form className="form-stack profile-edit" onSubmit={save}>
+      {editing && <Field label="Display name" value={name} maxLength={80} onChange={e => setName(e.target.value)} required />}
       <ErrorMessage>{error}</ErrorMessage>{notice && <p role="status">{notice}</p>}
       <Button type="submit" disabled={busy}>{busy ? `Saving… ${progress}%` : 'Save profile'}</Button>
+      <Button variant="ghost" disabled={busy} onClick={() => { setEditing(false); setAvatar(''); setName(account?.name ?? '') }}>Cancel</Button>
       {imageUpload.uploading && <><p role="status">{imageUpload.retryMessage || 'Uploading photograph…'}</p>
         <Button variant="secondary" onClick={imageUpload.cancel}>Cancel upload</Button></>}
-    </form>
+    </form>}
+    {!editing && !avatar && notice && <p role="status">{notice}</p>}
+    <section className="settings-group"><h2>Account</h2>
+      <button className="settings-row" onClick={() => { setEditing(true); setNotice('') }}><UserRound size={20} /> Edit profile <ChevronRight size={18} /></button>
+      <Link className="settings-row" to="/membership"><Users size={20} /> Campus membership <ChevronRight size={18} /></Link>
+      <Overlay title="Privacy and security" trigger={<button className="settings-row"><Shield size={20} /> Privacy and security <ChevronRight size={18} /></button>}>
+        <p>Location is used for campus proximity. You can disable it in Preferences. Private hiding coordinates and discovery codes are protected by server authorization.</p>
+      </Overlay>
+    </section>
+    <section className="settings-group"><h2>Activity</h2>
+      <Link className="settings-row" to="/my-treasures"><BookOpen size={20} /> My treasures <ChevronRight size={18} /></Link>
+      <Link className="settings-row" to="/archive?mine=1"><Archive size={20} /> My discoveries <ChevronRight size={18} /></Link>
+      <Link className="settings-row" to="/archive"><Archive size={20} /> Archive <ChevronRight size={18} /></Link>
+    </section>
+    <section className="settings-group"><h2>Preferences</h2><LocationSettings /><InstallControl /></section>
+    {live.admin && <section className="settings-group"><h2>Administration</h2>
+      {([['requests', 'Membership requests'], ['invite', 'Creator invitations'], ['students', 'Student management'], ['reports', 'Moderation']] as const).map(([tab, label]) =>
+        <Link className="settings-row" key={tab} to={'/moderation?tab=' + tab}><Shield size={20} /> {label} <ChevronRight size={18} /></Link>)}
+    </section>}
     <button className="row-link" onClick={() => void logout()}><LogOut size={18} /> Sign out</button>
   </main>
 }
 
 export function LiveModeration() {
-  const live = useLive(), [tab, setTab] = useState<'reports' | 'onboarding'>('reports')
+  const live = useLive(), { search } = useLocation()
+  const requestedTab = new URLSearchParams(search).get('tab')
+  const [tab, setTab] = useState<'reports' | 'onboarding'>(requestedTab && requestedTab !== 'reports' ? 'onboarding' : 'reports')
   const [error, setError] = useState(''), [busy, setBusy] = useState(false), [notice, setNotice] = useState('')
   const uid = live.session?.user.id, campus = live.campus?.id
   const reports = useQuery({ queryKey: ['live', uid, 'reports', campus],
@@ -163,7 +182,8 @@ export function LiveModeration() {
   return <Screen title="Moderation" back="/profile"><div className="chips">
     <Button variant={tab === 'reports' ? 'primary' : 'secondary'} onClick={() => setTab('reports')}>Reports</Button>
     <Button variant={tab === 'onboarding' ? 'primary' : 'secondary'} onClick={() => setTab('onboarding')}>Student access</Button></div>
-    {tab === 'onboarding' && uid && live.session ? <LiveOnboarding campus={campus} user={uid} jwt={live.session.access_token} /> : <>
+    {tab === 'onboarding' && uid && live.session ? <LiveOnboarding campus={campus} user={uid} jwt={live.session.access_token}
+      initialTab={requestedTab === 'invite' || requestedTab === 'students' ? requestedTab : 'requests'} /> : <>
     <ErrorMessage>{error}</ErrorMessage>
     {notice && <p role="status">{notice}</p>}
     {reports.isPending && <p role="status">Loading review queue…</p>}

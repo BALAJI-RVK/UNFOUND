@@ -3,7 +3,9 @@ import { categories, difficulties, type Treasure } from '../../demo/store.ts'
 
 const cardSchema = z.object({
   id: z.string().uuid(), title: z.string(), description: z.string(),
-  category: z.enum(categories), difficulty: z.enum(difficulties),
+  category: z.enum([...categories, 'Ceramic', 'Print', 'Sculpture', 'Metalwork', 'Books']).transform(value =>
+    ({ Ceramic: 'Art', Print: 'Art', Sculpture: 'Art', Metalwork: 'Objects', Books: 'Stories' } as const)[value as 'Ceramic' | 'Print' | 'Sculpture' | 'Metalwork' | 'Books'] ?? value as typeof categories[number]),
+  difficulty: z.enum(difficulties),
   state: z.enum(['active', 'claimed', 'missing', 'expired']),
   expires_at: z.string(), placement_type: z.enum(['outdoor', 'indoor']),
   zone_lon: z.number().nullable(), zone_lat: z.number().nullable(), radius: z.number().nullable(),

@@ -18,16 +18,17 @@ export function Explore({ list = false, accessNotice }: { list?: boolean; access
   const { fix } = useGeolocation()
   const meters = (center: [number, number]) => fix ? distance(fix.position, center) : Infinity
   const category = params.get('category') || 'All', query = params.get('q') || '', sort = params.get('sort') || 'nearest'
+  const anonymous = params.get('anonymous') === '1'
   function change(key: string, value: string) {
     const next = new URLSearchParams(params); if (value) next.set(key, value); else next.delete(key)
     setParams(next, { replace: true }); setClosed(false)
   }
   const visible = useMemo(() => treasures.filter(t => !t.hidden && t.status === 'Active' && t.expires > now)
-    .filter(t => (category === 'All' || t.category === category) &&
+    .filter(t => (category === 'All' || t.category === category) && (!anonymous || t.anonymous) &&
     (t.title + ' ' + t.category).toLowerCase().includes(query.toLowerCase()))
     .sort((a, b) => sort === 'title' ? a.title.localeCompare(b.title) :
       fix ? distance(fix.position, a.place.center) - distance(fix.position, b.place.center) : 0),
-  [treasures, now, category, query, sort, fix])
+  [treasures, now, category, query, sort, fix, anonymous])
   const outdoor = useMemo(() => visible.filter(t => t.place.mode === 'outdoor'), [visible])
   const selectTreasure = useCallback((t: typeof treasures[number]) => {
     select(t.id); setClosed(false); setCollapsed(false)
@@ -39,6 +40,7 @@ export function Explore({ list = false, accessNotice }: { list?: boolean; access
       <div className="campus-label"><strong>{campusName}</strong><small>{mode === 'demo' ? 'Vaddeswaram · Provisional' : guest ? proximityChecked ? 'Proximity checked' : 'Access pending' : 'Verified campus'}</small></div>
       <Overlay title="Filter treasures" sheet trigger={<Button variant="secondary"><SlidersHorizontal size={16} /> Filter</Button>}>
         <div className="chips">{['All', ...categories].map(c => <Button key={c} variant={category === c ? 'primary' : 'secondary'} onClick={() => change('category', c)}>{c}</Button>)}</div>
+        <Button variant="secondary" aria-pressed={anonymous} onClick={() => change('anonymous', anonymous ? '' : '1')}>Anonymous creators</Button>
         <label className="field">Search<input value={query} onChange={e => change('q', e.target.value)} placeholder="Title or category" /></label>
         <Dialog.Close asChild><Link className="button button-primary" to={'/explore/list' + suffix}>View results</Link></Dialog.Close>
       </Overlay>
@@ -49,6 +51,7 @@ export function Explore({ list = false, accessNotice }: { list?: boolean; access
       <div className="list-tools"><label className="search-field"><Search size={18} /><input aria-label="Search treasures" placeholder="Search artworks or mediums..." value={query} onChange={e => change('q', e.target.value)} /></label>
         <label className="sort-control"><ArrowUpDown size={16} /><select aria-label="Sort treasures" value={sort} onChange={e => change('sort', e.target.value)}><option value="nearest">Nearest</option><option value="title">Title</option></select></label></div>
       <div className="chips">{['All', ...categories].map(c => <Button key={c} variant={category === c ? 'primary' : 'secondary'} onClick={() => change('category', c)}>{c}</Button>)}</div>
+      <Button variant="secondary" aria-pressed={anonymous} onClick={() => change('anonymous', anonymous ? '' : '1')}>Anonymous creators</Button>
       <div className="list-items">{visible.map(t => <Link className="list-card" key={t.id} to={`/treasures/${t.id}`}>
         <img src={t.image} alt="" /><div><span className="accent">{t.category}</span><h3>{t.title}</h3><small>{t.place.mode === 'outdoor' ? `${t.place.radius} m search radius · Outdoor` : `${t.place.building} · Floor ${t.place.floor}`}</small></div><small>{fix && t.place.mode === 'outdoor' ? `~${Math.round(Math.max(0, meters(t.place.center) - t.place.radius))} m to zone` : '—'}</small>
       </Link>)}{!visible.length && <p role="status">No matching treasures. Change your filters to try again.</p>}</div>

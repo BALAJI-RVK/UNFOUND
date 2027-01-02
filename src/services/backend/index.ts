@@ -4,7 +4,7 @@ import type { Database, Json } from '../../lib/database.types'
 type Client = SupabaseClient<Database>
 type RpcJson = { [key: string]: Json | undefined }
 export type ImageKind = 'treasure-photos' | 'discovery-proofs' | 'avatars'
-export type TreasureCategory = 'Ceramic' | 'Print' | 'Sculpture' | 'Metalwork' | 'Letters' | 'Books'
+export type TreasureCategory = 'Letters' | 'Stories' | 'Art' | 'Objects'
 export type TreasureInput = {
   title: string
   description: string

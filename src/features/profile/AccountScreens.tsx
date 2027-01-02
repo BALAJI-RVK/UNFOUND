@@ -1,11 +1,14 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { ArrowRight, LogOut, Shield } from 'lucide-react'
+import { Archive as ArchiveIcon, ArrowRight, BookOpen, ChevronRight, LogOut, Shield, UserRound } from 'lucide-react'
 import { ActionLink, ErrorMessage, Screen } from '../../components/Screen'
 import { Button, Overlay, OverlayClose } from '../../components/ui'
 import { useDemo } from '../../demo/context'
 import { accounts, statuses, type Status } from '../../demo/store'
 import { ArtworkRow } from '../treasures/Details'
+import { PhotoPicker } from '../treasures/CreationFlow'
+import { LocationSettings } from '../../components/LocationSettings'
+import { InstallControl } from '../../pwa/PwaStatus'
 
 export function Archive({ extra, more, hasPending = false }: { extra?: ReactNode; more?: ReactNode; hasPending?: boolean }) {
   const { treasures, claims, account } = useDemo()
@@ -26,16 +29,23 @@ export function Archive({ extra, more, hasPending = false }: { extra?: ReactNode
 }
 export function Profile() {
   const { account, treasures, claims, credit, service } = useDemo(), navigate = useNavigate()
-  return <main className="content-page profile-page"><h1 className="sr-only">Profile</h1>
-    <div className="profile-intro"><span className="avatar">{account?.name.split(' ').map(s => s[0]).join('')}</span>
-      <div><strong>{account?.name}</strong><small>@{account?.handle} · Demo {account?.role}</small></div></div>
-    <div className="facts two-col"><div><strong>{treasures.filter(t => t.creatorId === account?.id).length}</strong>Treasures hidden</div>
-      <div><strong>{claims.filter(c => c.finderId === account?.id).length}</strong>Treasures discovered</div></div>
-    <Link className="row-link" to="/my-treasures">My treasures <ArrowRight size={18} /></Link>
-    <Link className="row-link" to="/archive?mine=1">Discovery history <ArrowRight size={18} /></Link>
-    <h2>Settings & permissions</h2>
-    <label className="check-row"><input type="checkbox" checked={credit} onChange={e => service.setCredit(e.target.checked)} /> Show creator credit by default</label>
-    <p className="muted">Campus verification is simulated for this demo. The campus map uses provisional OpenStreetMap data.</p>
+  const [avatar, setAvatar] = useState(''), [editing, setEditing] = useState(false)
+  return <main className="content-page profile-page settings-page"><h1>Profile</h1>
+    <div className="profile-hero"><PhotoPicker label="Change profile photograph" avatar="" value={avatar} onChange={setAvatar} maxBytes={30000} />
+      <div><h2>{account?.name}</h2><p>KL University · Demo</p><small className="membership-label">{account?.role}</small></div></div>
+    {avatar && <Button variant="secondary" onClick={() => setAvatar('')}>Remove demo preview</Button>}
+    <div className="profile-stats"><div><strong>{treasures.filter(t => t.creatorId === account?.id).length}</strong><span>Hidden</span></div>
+      <div><strong>{claims.filter(c => c.finderId === account?.id).length}</strong><span>Discovered</span></div></div>
+    <section className="settings-group"><h2>Account</h2>
+      <button className="settings-row" onClick={() => setEditing(!editing)}><UserRound size={20} /> Edit profile <ChevronRight size={18} /></button>
+      {editing && <label className="check-row"><input type="checkbox" checked={credit} onChange={e => service.setCredit(e.target.checked)} /> Show creator credit by default</label>}
+    </section>
+    <section className="settings-group"><h2>Activity</h2>
+      <Link className="settings-row" to="/my-treasures"><BookOpen size={20} /> My treasures <ChevronRight size={18} /></Link>
+      <Link className="settings-row" to="/archive?mine=1"><ArchiveIcon size={20} /> My discoveries <ChevronRight size={18} /></Link>
+      <Link className="settings-row" to="/archive"><ArchiveIcon size={20} /> Archive <ChevronRight size={18} /></Link>
+    </section>
+    <section className="settings-group"><h2>Preferences</h2><LocationSettings /><InstallControl /></section>
     {account?.role === 'admin' && <Link className="row-link" to="/moderation"><Shield size={18} /> Moderation queue <ArrowRight size={18} /></Link>}
     <Link className="row-link" to="/auth">Switch demo account <ArrowRight size={18} /></Link>
     <button className="row-link" onClick={() => { service.signOut(); navigate('/auth') }}><LogOut size={18} /> Sign out</button>

@@ -26,7 +26,7 @@ const DataProvider = liveMode ? LiveProvider : DemoProvider
 createRoot(document.getElementById('root')!).render(
   <StrictMode><ErrorBoundary><MotionConfig reducedMotion="user"><QueryClientProvider client={queryClient}>
     <BrowserRouter><Suspense fallback={<main className="content-page" role="status">Loading UNFOUND…</main>}>
-      <div className="app-frame"><PwaStatus /><LocationProvider demo={!liveMode}><DataProvider><App live={liveMode} /></DataProvider></LocationProvider></div>
+      <div className="app-frame"><PwaStatus><LocationProvider demo={!liveMode}><DataProvider><App live={liveMode} /></DataProvider></LocationProvider></PwaStatus></div>
     </Suspense></BrowserRouter>
   </QueryClientProvider></MotionConfig></ErrorBoundary></StrictMode>,
 )
