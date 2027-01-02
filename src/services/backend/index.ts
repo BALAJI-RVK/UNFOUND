@@ -159,7 +159,7 @@ export function createBackendServices(client: Client) {
       confirm: (id: string, accept: boolean) => checked(client.rpc('confirm_claim', { p_claim: id, p_accept: accept })),
     },
     moderation: {
-      requestPlace: (campus: string, building: string, floor: string) => checked(client.rpc('request_indoor_place', { p_campus: campus, p_building: building, p_floor: floor })),
+      directory: (campus: string) => checked(client.rpc('directory_candidates', { p_campus: campus })),
       placeQueue: async (campus: string) => records<{ id: string; building: string; floor: string }>(await checked(client.rpc('indoor_place_queue', { p_campus: campus }))),
       reviewPlace: (id: string, approve: boolean) => checked(client.rpc('review_indoor_place', { p_id: id, p_approve: approve })),
       associateBuilding: (campus: string, building: string, lon: number, lat: number, source: string) =>

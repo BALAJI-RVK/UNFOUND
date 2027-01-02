@@ -490,6 +490,7 @@ export type Database = {
         Returns: Json
       }
       campus_access: { Args: { p_campus: string }; Returns: Json }
+      directory_candidates: { Args: { p_campus: string }; Returns: { id: string; name: string }[] }
       associate_building_location: { Args: { p_campus: string; p_building: string; p_lon: number; p_lat: number; p_source: string }; Returns: undefined }
       campus_collection: { Args: { p_campus: string }; Returns: Json[] }
       campus_collection_page: {

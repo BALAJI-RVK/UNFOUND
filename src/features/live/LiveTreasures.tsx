@@ -33,7 +33,7 @@ const safeErrors = new Set([
   'Upload interrupted. Check your connection and retry.', 'Upload limit reached. Try again later.',
   'Image upload failed. Check the image and retry.', 'Invalid or unapproved placement',
   'Campus placement policy is not approved', 'Active treasure limit reached', 'Publication limit reached',
-  'Upload cancelled.',
+  'Upload cancelled.', 'Invalid indoor location', 'Not authorized', 'Publication not authorized',
 ])
 const failure = (e: unknown) => e instanceof Error && safeErrors.has(e.message)
   ? e.message : 'The request could not be completed. Check your connection and retry.'
@@ -67,7 +67,7 @@ function NewTreasure() {
   const [floorChoice, setFloorChoice] = useState(() => restored?.customFloor ? 'other' :
     live.names.floors.find(f => f.id === restored?.draft.place.floor)?.label ??
     (restored?.draft.place.floor?.replace(/^request:/, '') || 'Ground'))
-  const [requestMessage, setRequestMessage] = useState(restored ? 'Draft restored. Approved locations refresh automatically.' : '')
+  const [requestMessage, setRequestMessage] = useState(restored ? 'Draft restored on this device.' : '')
   const [safe, setSafe] = useState(false), [switching, setSwitching] = useState(false)
   const [confirmClaim, setConfirmClaim] = useState(restored?.confirmClaim ?? false), [error, setError] = useState('')
   const [durationDays, setDurationDays] = useState(() => restored && restored.draft.expires <= Date.now() ? 0 :
@@ -79,14 +79,13 @@ function NewTreasure() {
   const patch = (change: Partial<Draft>) => { setDraft(d => ({ ...d, ...change })); setError('') }
   const place = (change: Partial<Draft['place']>) => patch({ place: { ...draft.place, ...change } })
   const building = live.names.buildings.find(b => b.name.trim().toLowerCase() === buildingText.trim().toLowerCase())
-  const floors = live.names.floors.filter(f => f.building_id === building?.id)
   const floorLabel = (customFloor ? floorText : floorChoice).trim()
-  const knownFloor = floors.find(f => f.label.trim().toLowerCase() === floorLabel.toLowerCase())
   const inLab = campusId === ownerLabId
-  const indoorAuthorized = inLab || !!building && !!knownFloor
   const standardFloors = ['Ground', ...Array.from({ length: 12 }, (_, i) => `Floor ${i + 1}`)]
+  const gpsRequest = useRef(0)
+  const [locating, setLocating] = useState(false)
   const previewKey = privatePoint ? `${privatePoint.join(',')}:${draft.place.radius}` : ''
-  const activePreview = preview?.key === previewKey ? preview : undefined
+  const activePreview = live.canPublish && preview?.key === previewKey ? preview : undefined
   useEffect(() => {
     if (savePending && uid && campusId && draft.place.mode === 'indoor') {
       const saved = saveIndoorDraft(uid, campusId, { draft: { ...draft, place: { ...draft.place,
@@ -99,7 +98,7 @@ function NewTreasure() {
     if (step !== 2 || draft.place.mode !== 'outdoor' || !privatePoint || !live.campus || !live.canPublish || activePreview) return
     let cancelled = false
     const timer = window.setTimeout(() => {
-      setLocationMessage('Preparing search area…'); setPreviewFailed(false)
+      setLocationMessage('Validating search area…'); setPreviewFailed(false)
       void live.backend.treasures.previewZone(live.campus!.id, privatePoint, draft.place.radius).then(result => {
         if (cancelled) return
         if (!result) { setPreviewFailed(true); setLocationMessage('This area cannot be used. Move the pin or choose a smaller radius.'); return }
@@ -123,36 +122,36 @@ function NewTreasure() {
   }, [step, draft.place.mode, draft.place.radius, privatePoint, live.campus, live.canPublish, live.backend, previewKey, activePreview, previewAttempt])
   function selectPoint(p: LngLat) {
     if (!validPosition(p)) return
+    gpsRequest.current++; setLocating(false); setPreview(undefined)
     setPrivatePoint(p); setConfirmed(false); setLocationMessage(''); setPreviewFailed(false); setSafe(false)
   }
   async function locateOnDevice() {
+    const request = ++gpsRequest.current
+    setLocating(true); setConfirmed(false); setSafe(false); setPreview(undefined); setPrivatePoint(undefined)
     setLocationMessage('Waiting for your location…')
     try {
       const fix = await currentPosition(), p: LngLat = [fix.coords.longitude, fix.coords.latitude]
+      if (request !== gpsRequest.current) return
       if (!validPosition(p)) throw new Error('Location is unavailable.')
       if (live.campus?.id === ownerLabId && (p[0] < ownerLabBounds[0][0] || p[0] > ownerLabBounds[1][0] ||
         p[1] < ownerLabBounds[0][1] || p[1] > ownerLabBounds[1][1])) throw new Error('Use Test Location for the fictional campus.')
       selectPoint(p); setFocusPoint(p)
       if (fix.coords.accuracy > 50) setLocationMessage(`Device estimate ±${Math.round(fix.coords.accuracy)} m. Adjust the pin if needed.`)
-    } catch (err) { setLocationMessage(err instanceof Error ? err.message : 'Location is unavailable.') }
+    } catch (err) {
+      if (request === gpsRequest.current) setLocationMessage(err instanceof Error ? err.message : 'GPS unavailable. Tap the map instead.')
+    } finally { if (request === gpsRequest.current) setLocating(false) }
   }
-  function changeLocation() { setConfirmed(false); setSafe(false); setRequestMessage('') }
-  async function requestPlace() {
-    if (!live.campus) return
-    const name = buildingText.trim()
-    if (name.length < 2 || !floorLabel) { setRequestMessage('Enter a building and floor first.'); return }
-    try {
-      const result = await live.backend.moderation.requestPlace(live.campus.id, name, floorLabel)
-      if (result === 'pending') setSavePending(true)
-      if (result === 'approved') await live.refresh()
-      setRequestMessage(result === 'pending' ? 'Awaiting administrator review. This draft will refresh automatically after approval.' :
-        result === 'approved' ? 'Location approved. The directory has been refreshed.' :
-        result === 'rejected' ? 'This location was rejected. Choose another approved public location.' : 'Request unavailable. Try again later.')
-    } catch { setRequestMessage('Request could not be submitted. Try again.') }
+  function changeLocation() { gpsRequest.current++; setLocating(false); setLocationMessage(''); setConfirmed(false); setSafe(false); setRequestMessage('') }
+  function saveDraft() {
+    if (!uid || !campusId) return
+    const ok = saveIndoorDraft(uid, campusId, { draft: { ...draft, place: { ...draft.place, floor: floorChoice } },
+      buildingText, floorText, customFloor, confirmClaim, durationDays, savedAt: Date.now() })
+    setSavePending(ok)
+    setRequestMessage(ok ? 'Draft saved on this device for 7 days.' : 'Storage unavailable. Keep this tab open.')
   }
   async function switchMode() {
     if (switching) return
-    if ((draft.title || draft.story || buildingText || privatePoint) && !window.confirm('Switch campus mode? This unfinished draft will be left behind unless it was saved for review.')) return
+    if ((draft.title || draft.story || buildingText || privatePoint) && !window.confirm('Switch campus mode? This unfinished draft will be left behind unless it was saved on this device.')) return
     setSwitching(true); setError('')
     try {
       if (inLab) live.selectCampus(homeCampusId)
@@ -168,8 +167,15 @@ function NewTreasure() {
     const parsed = draftSchema.safeParse({ ...draft, clues: draft.clues.map(c => c.trim()).filter(Boolean) })
     if (!parsed.success) throw new Error('Check the title, story, clues and expiry.')
   }
+  const blocked = step === 1 ? '' : !live.canPublish
+    ? live.publishReason === 'membership_required' ? 'Verified creator membership required.' : 'Preview only. Campus publishing awaits institutional approval.'
+    : draft.place.mode === 'indoor'
+      ? buildingText.trim().length < 2 ? 'Enter a building name of at least two characters.' : !floorLabel ? 'Enter a floor or level.' : ''
+      : locating ? 'Waiting for GPS…' : !privatePoint ? 'Tap the map or use your location.' :
+        !activePreview ? previewFailed ? locationMessage : 'Validating search area…' : ''
+  const reason = blocked || (step === 3 && !safe ? 'Confirm safe placement above to publish.' : '')
   async function submit(e: FormEvent) {
-    e.preventDefault(); if (inFlight.current) return
+    e.preventDefault(); if (inFlight.current || reason || switching) return
     setError('')
     try {
       validate()
@@ -178,8 +184,6 @@ function NewTreasure() {
         if (!activePreview || !privatePoint) { setError('Choose a location with a valid search area.'); return }
       } else if (buildingText.trim().length < 2 || !floorLabel) {
         setError('Enter a building name and floor.'); return
-      } else if (!indoorAuthorized) {
-        setError('This building and floor require placement approval.'); return
       }
       if (step === 2 && !confirmed) { setConfirmed(true); return }
       if (step === 2) { navigate('/hide/review'); return }
@@ -215,10 +219,9 @@ function NewTreasure() {
   }
   return <Screen title={step === 1 ? 'Hide a treasure' : step === 2 ? 'Select location' : 'Review & publish'}
     step={step} back={step === 1 ? '/explore' : step === 2 ? '/hide' : '/hide/location'}
-    action={<Button type="submit" form="live-create" className="full" disabled={busy || step > 1 && (!live.canPublish ||
-      (draft.place.mode === 'outdoor' ? !activePreview : !indoorAuthorized || buildingText.trim().length < 2 || !floorLabel)) ||
-      step === 3 && !safe}>
-      {busy ? `Publishing… ${progress}%` : step === 1 ? 'Continue to location →' : step === 2 ? confirmed ? 'Review Treasure' : 'Confirm Location' : 'Publish Treasure'}</Button>}>
+    action={<>{reason && <p className="action-reason" role="status">{reason}</p>}
+      <Button type="submit" form="live-create" className="full" disabled={busy || switching || !!reason}>
+      {busy ? `Publishing… ${progress}%` : step === 1 ? 'Continue to location →' : step === 2 ? confirmed ? 'Review Treasure' : 'Confirm Location' : 'Publish Treasure'}</Button></>}>
     <form id="live-create" className="form-stack" onSubmit={submit}>
       <div className="outlined" role="status">
         <strong>{inLab ? 'Publishing in the owner test lab' : `${live.campus?.name ?? 'Campus'} · Real campus mode`}</strong>
@@ -228,7 +231,7 @@ function NewTreasure() {
         {(inLab && live.campuses.some(c => c.id === homeCampusId) || !inLab && (live.admin || live.campuses.some(c => c.id === ownerLabId))) &&
           <Button variant="secondary" disabled={switching} onClick={() => void switchMode()}>{inLab ? 'Return to real campus' : 'Open owner test lab'}</Button>}
       </div>
-      {step === 1 && restored && <div><p role="status">Your pending indoor draft was restored on this device.</p>
+      {step === 1 && restored && <div><p role="status">Your indoor draft was restored on this device.</p>
         <Button variant="secondary" onClick={() => {
           if (window.confirm('Discard this saved draft?')) { clearIndoorDraft(uid, campusId); setSavePending(false); navigate('/explore') }
         }}>Discard saved draft</Button></div>}
@@ -255,14 +258,14 @@ function NewTreasure() {
           <div className="location-map"><GeographicMap treasures={[]} selected={null} onSelect={() => {}}
             placement={{ center: activePreview?.center ?? privatePoint ?? (inLab ? [0, 0] : draft.place.center),
               radius: draft.place.radius, privatePoint, showZone: !!privatePoint, provisional: !activePreview }} focusPoint={focusPoint} onPlace={selectPoint} /></div>
-          <Button variant="secondary" onClick={() => void locateOnDevice()}>Use My Location</Button>
+          <Button variant="secondary" disabled={locating} onClick={() => void locateOnDevice()}>Use My Location</Button>
           <div className="muted" role="status">
             {privatePoint && !activePreview && <p>Provisional preview · visible only to you until the server validates the public search area.</p>}
             {locationMessage || (activePreview ? 'Validated public search area ready for review.' : !privatePoint ? 'Choose a hiding spot on the map.' : '')}
           </div>
           {previewFailed && live.canPublish && <Button variant="secondary" onClick={() => { setPreviewFailed(false); setPreviewAttempt(n => n + 1) }}>Retry validation</Button>}
           <label className="field">Search radius · {draft.place.radius} m<input type="range" min="5" max="100" value={draft.place.radius} onChange={e => {
-            changeLocation(); setLocationMessage(''); setPreviewFailed(false); place({ radius: Number(e.target.value) })
+            changeLocation(); setPreview(undefined); setPreviewFailed(false); place({ radius: Number(e.target.value) })
           }} /></label>
           <p className="muted">25–50 m is a good starting range.</p>
         </> : <>
@@ -270,22 +273,19 @@ function NewTreasure() {
             changeLocation(); setBuildingText(e.target.value); setRequestMessage('')
           }} />
           <datalist id="verified-buildings">{live.names.buildings.map(b => <option key={b.id} value={b.name} />)}</datalist>
-          <p className="muted">{inLab ? 'Fictional building names are accepted in the isolated test lab.' :
-            building ? 'Known building. Placement approval also requires an approved floor.' : 'Enter a building name or choose a verified suggestion.'}</p>
+          <p className="muted">{inLab ? 'Use a fictional building in the lab.' : 'Choose a suggestion or type a name.'} Unmapped locations appear in the list.</p>
           <label className="field">Floor<select aria-label="Floor" value={customFloor ? 'other' : floorChoice} onChange={e => {
             changeLocation(); setRequestMessage(''); setCustomFloor(e.target.value === 'other'); setFloorChoice(e.target.value)
           }}>
             {standardFloors.map(f => <option key={f} value={f}>{f}</option>)}
             <option value="other">Other Floor or Level</option></select></label>
           {customFloor && <Field label="Floor or level name" value={floorText} maxLength={60} onChange={e => { changeLocation(); setRequestMessage(''); setFloorText(e.target.value) }} />}
-          <Field label="Permitted room or area (optional)" value={draft.place.room} maxLength={100} onChange={e => { changeLocation(); place({ room: e.target.value }) }} />
+          <Field label="Room or nearby landmark (optional)" value={draft.place.room} maxLength={100} onChange={e => { changeLocation(); place({ room: e.target.value }) }} />
           <label className="field">Additional location description (optional)<textarea maxLength={300} value={draft.place.description ?? ''}
             onChange={e => { changeLocation(); place({ description: e.target.value }) }} /></label>
-          {!inLab && !indoorAuthorized && <><Button variant="secondary" disabled={buildingText.trim().length < 2 || !floorLabel}
-            onClick={() => void requestPlace()}>Request placement approval</Button>
-            <p className="muted" role="status">{requestMessage || 'New building and floor names need placement approval. Map coordinates can be verified separately.'}</p>
-            {savePending && <p className="muted">Your draft is saved in this browser for 7 days. Approved locations refresh automatically.</p>}</>}
-          {!inLab && indoorAuthorized && <p className="muted" role="status">Building and floor approved for placement. Unmapped buildings appear in the list.</p>}
+          <p className="muted">Use a safe, permitted public area. These details will be visible to explorers.</p>
+          {!live.canPublish && <Button variant="secondary" onClick={saveDraft}>Save indoor draft on this device</Button>}
+          {requestMessage && <p role="status">{requestMessage}</p>}
         </>}
         {confirmed && <p role="status">Location confirmed. Continue to review your treasure.</p>}
       </>}
@@ -428,7 +428,7 @@ export function LiveMyTreasures() {
     <div className="chips">{[...statuses, 'Removed' as const].map(s => <Button key={s} variant={filter === s ? 'primary' : 'secondary'} onClick={() => setFilter(s)}>{s === 'Active' ? 'Available' : s === 'Claimed' ? 'Discovered' : s}</Button>)}</div>
     <ErrorMessage>{error}</ErrorMessage>
     {items.map(t => <article className="outlined management-card" key={t.id}><ArtworkRow treasure={t} />
-      <p className="muted">{t.hidden ? 'Removed by moderation' : treasureStatusLabel(t, now)} · {t.place.mode === 'outdoor' ? `${t.place.radius} m search zone` : `${t.place.building} · Floor ${t.place.floor}`}</p>
+      <p className="muted">{t.hidden ? 'Removed by moderation' : treasureStatusLabel(t, now)} · {t.place.mode === 'outdoor' ? `${t.place.radius} m search zone` : `${t.place.building} · ${t.place.floor}`}</p>
       <div className="chips"><Link className="button button-secondary" to={`/treasures/${t.id}`}>View listing</Link>
         {live.campus?.id === ownerLabId && live.admin && <ConfirmAction label="Delete test treasure"
           title="Delete this test treasure?" description="The test listing, claims and associated unshared images will be removed."

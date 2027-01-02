@@ -39,7 +39,7 @@ export function Explore({ list = false, accessNotice }: { list?: boolean; access
   const suffix = params.toString() ? '?' + params.toString() : ''
   return <main className="explore">
     <div className="explore-toolbar">
-      <div className="campus-label"><strong>{campusName}</strong><small>{ownerLab ? 'Isolated test environment' : mode === 'demo' ? 'Vaddeswaram · Provisional' : guest ? proximityChecked ? 'Proximity checked' : 'Access pending' : 'Verified campus'}</small></div>
+      <div className="campus-label"><strong>{campusName}</strong><small>{ownerLab ? 'Isolated test environment' : mode === 'demo' ? 'Vaddeswaram · Provisional' : guest ? proximityChecked ? 'Proximity checked' : 'Access pending' : 'Verified membership'}</small></div>
       <Overlay title="Filter treasures" sheet trigger={<Button variant="secondary"><SlidersHorizontal size={16} /> Filter</Button>}>
         <div className="chips">{['All', ...categories].map(c => <Button key={c} variant={category === c ? 'primary' : 'secondary'} onClick={() => change('category', c)}>{c}</Button>)}</div>
         <Button variant="secondary" aria-pressed={anonymous} onClick={() => change('anonymous', anonymous ? '' : '1')}>Anonymous creators</Button>
@@ -55,7 +55,7 @@ export function Explore({ list = false, accessNotice }: { list?: boolean; access
       <div className="chips">{['All', ...categories].map(c => <Button key={c} variant={category === c ? 'primary' : 'secondary'} onClick={() => change('category', c)}>{c}</Button>)}</div>
       <Button variant="secondary" aria-pressed={anonymous} onClick={() => change('anonymous', anonymous ? '' : '1')}>Anonymous creators</Button>
       <div className="list-items">{visible.map(t => <Link className="list-card" key={t.id} to={`/treasures/${t.id}`}>
-        <img src={t.image} alt="" /><div><span className="accent">{t.category}</span><h3>{t.title}</h3><small>{t.place.mode === 'outdoor' ? `${t.place.radius} m search radius · Outdoor` : `${t.place.building} · ${t.place.floor}`}</small><small>{treasureStatusLabel(t, now)}</small></div><small>{fix && t.place.mode === 'outdoor' ? `~${Math.round(Math.max(0, meters(t.place.center) - t.place.radius))} m to zone` : '—'}</small>
+        <img src={t.image} alt="" /><div><span className="accent">{t.category}</span><h3>{t.title}</h3><small>{t.place.mode === 'outdoor' ? `${t.place.radius} m search radius · Outdoor` : `${t.place.building} · ${t.place.floor}`}</small>{t.place.mode === 'indoor' && !t.place.buildingPosition && <small>Map position unavailable · {t.clues[0]}</small>}<small>{treasureStatusLabel(t, now)}</small></div><small>{fix && t.place.mode === 'outdoor' ? `~${Math.round(Math.max(0, meters(t.place.center) - t.place.radius))} m to zone` : '—'}</small>
       </Link>)}{!visible.length && <p role="status">No matching treasures. Change your filters to try again.</p>}</div>
     </div> : <div className="map-layout">
       <GeographicMap treasures={mapped} selected={selected} onSelect={selectTreasure} />

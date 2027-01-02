@@ -387,3 +387,8 @@ input[type=checkbox], input[type=range] { accent-color: var(--accent); }
   .install-banner .button { padding: 0 8px; font-size: 12px; }
 }
 .lab-notice { padding: 6px 16px; text-align: center; background: var(--low); color: var(--ink); border-bottom: 1px solid var(--line); font-size: .8rem; font-weight: 600; }
+
+.action-reason { margin: 0 0 8px; font-size: .875rem; line-height: 1.4; }
+#live-create :is(input, textarea, select) { scroll-margin-block: 72px 150px; }
+#live-create input[type=range] { min-height: 44px; }
+@media (max-height: 500px) { .screen:has(#live-create) .screen-action { position: static; } }

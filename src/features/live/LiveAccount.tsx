@@ -228,25 +228,10 @@ export function LiveModeration() {
 }
 
 function IndoorReview({ campus }: { campus: string }) {
-  const live = useLive(), [error, setError] = useState('')
-  const queue = useQuery({ queryKey: ['live', live.session?.user.id, 'indoor-review', campus],
-    queryFn: () => live.backend.moderation.placeQueue(campus) })
-  async function review(id: string, approve: boolean) {
-    try { await live.backend.moderation.reviewPlace(id, approve); await live.refresh(); await queue.refetch() }
-    catch { setError('Review failed. Try again.') }
-  }
-  return <section><h2>Indoor location requests</h2><p className="muted">Verify the building and level independently before approval. Map positions require separate verification.</p>
-    {queue.isPending && <p role="status">Loading requests…</p>}{queue.error && <ErrorMessage>Unable to load requests.</ErrorMessage>}
-    {queue.data?.map(r => <article className="outlined management-card" key={r.id}><strong>{r.building}</strong><p>{r.floor}</p>
-      <div className="chips">{[true, false].map(approve => <ConfirmAction key={String(approve)} label={approve ? 'Approve location' : 'Reject location'}
-        title={approve ? 'Approve verified location?' : 'Reject location?'} description="Confirm this review decision."
-        action={() => review(r.id, approve)} />)}</div></article>)}
-    {queue.isSuccess && !queue.data.length && <p>No pending location requests.</p>}<ErrorMessage>{error}</ErrorMessage>
-    <BuildingLocationReview campus={campus} /></section>
-}
-
-function BuildingLocationReview({ campus }: { campus: string }) {
-  const live = useLive(), [building, setBuilding] = useState(''), [lon, setLon] = useState(''), [lat, setLat] = useState('')
+  const live = useLive()
+  const directory = useQuery({ queryKey: ['live', live.session?.user.id, 'directory', campus],
+    queryFn: () => live.backend.moderation.directory(campus) })
+  const [building, setBuilding] = useState(''), [lon, setLon] = useState(''), [lat, setLat] = useState('')
   const [source, setSource] = useState(''), [verified, setVerified] = useState(false), [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   async function save(e: FormEvent) {
@@ -264,14 +249,16 @@ function BuildingLocationReview({ campus }: { campus: string }) {
     finally { setBusy(false) }
   }
   return <form className="form-stack" onSubmit={save}><h3>Associate a verified map position</h3>
-    <p className="muted">Placement approval and map verification are separate. Use independently verified coordinates for an approved building.</p>
-    <label className="field">Approved building<select value={building} onChange={e => setBuilding(e.target.value)} required>
-      <option value="">Select building</option>{live.names.buildings.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
-    <Field label="Longitude" type="number" step="any" value={lon} onChange={e => setLon(e.target.value)} required />
+    <p className="muted">Select a building and verify its public map position. Enter latitude first, then longitude. Saving adds the name to verified suggestions.</p>
+    {directory.isError && <ErrorMessage>Directory unavailable. Try again later.</ErrorMessage>}
+    {live.publishReason === 'campus_pending' && <p role="status">Campus approval is pending. Map positions cannot be saved yet.</p>}
+    <label className="field">Building<select value={building} onChange={e => { setBuilding(e.target.value); setVerified(false); setLat(''); setLon(''); setSource('') }} required>
+      <option value="">Select building</option>{directory.data?.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
     <Field label="Latitude" type="number" step="any" value={lat} onChange={e => setLat(e.target.value)} required />
+    <Field label="Longitude" type="number" step="any" value={lon} onChange={e => setLon(e.target.value)} required />
     <Field label="Verification source" value={source} minLength={3} maxLength={500} onChange={e => setSource(e.target.value)} required />
     <label className="check-row"><input type="checkbox" checked={verified} onChange={e => setVerified(e.target.checked)} /> I independently verified this building position</label>
-    <Button type="submit" variant="secondary" disabled={!verified || busy}>Save verified position</Button>
+    <Button type="submit" variant="secondary" disabled={!verified || busy || live.publishReason === 'campus_pending'}>Save verified position</Button>
     {message && <p role="status">{message}</p>}
   </form>
 }

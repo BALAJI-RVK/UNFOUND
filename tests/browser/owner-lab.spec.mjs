@@ -169,6 +169,7 @@ for (const width of [390, 1440]) {
       await expect(page.getByText('Validated public search area ready for review.')).toBeVisible()
       await page.getByRole('slider').fill('45')
       await expect(page.getByText('Validated public search area ready for review.')).toBeVisible()
+      if (process.env.UNFOUND_CAPTURE_7A && width === 390) await capture(page, 'outdoor')
       await page.getByRole('button', { name: 'Confirm Location' }).click()
       await page.getByRole('button', { name: 'Review Treasure' }).click()
       await page.getByRole('checkbox').check()
@@ -223,8 +224,10 @@ test('lab accepts unmapped indoor text and lists it without inventing a marker',
     await page.getByLabel('Building name').fill('Fictional Annex')
     await page.getByLabel('Floor', { exact: true }).selectOption('other')
     await page.getByLabel('Floor or level name').fill('Mezzanine')
-    await page.getByLabel('Permitted room or area (optional)').fill('Public reading area')
+    await page.getByLabel('Room or nearby landmark (optional)').fill('Public reading area')
     await page.getByLabel('Additional location description (optional)').fill('Beside the noticeboard')
+    await page.getByLabel('Additional location description (optional)').blur()
+    if (process.env.UNFOUND_CAPTURE_7A) await capture(page, 'indoor')
     await page.getByRole('button', { name: 'Confirm Location' }).click()
     await page.getByRole('button', { name: 'Review Treasure' }).click()
     await expect(page.getByText('Fictional Annex · Mezzanine')).toBeVisible()
@@ -255,7 +258,7 @@ test('authorized creators can switch modes and retain the lab after refresh', as
   } finally { await context.close() }
 })
 
-test('real campus restrictions are clear and approved locations restore a pending draft', async ({ browser }) => {
+test('real campus lock explains preview and restores a manual draft', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 850 } })
   const state = { allowed: {}, card: null, claimed: false }
   try {
@@ -273,16 +276,56 @@ test('real campus restrictions are clear and approved locations restore a pendin
     await page.getByLabel('Building name').fill('Fictional pending annex')
     await page.getByLabel('Floor', { exact: true }).selectOption('other')
     await page.getByLabel('Floor or level name').fill('Mezzanine')
-    await page.getByRole('button', { name: 'Request placement approval' }).click()
-    await expect(page.getByText('Awaiting administrator review.', { exact: false })).toBeVisible()
-    state.approvedBuilding = 'Fictional pending annex'
+    await expect(page.getByText('Preview only.', { exact: false })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Request placement approval' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Save indoor draft on this device' }).click()
+    await expect(page.getByText('Draft saved on this device for 7 days.')).toBeVisible()
     state.homePublish = true
     await page.goto('http://127.0.0.1:4194/hide')
     await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Fictional pending draft')
     await page.getByRole('button', { name: 'Continue to location' }).click()
     await expect(page.getByLabel('Building name')).toHaveValue('Fictional pending annex')
     await expect(page.getByLabel('Floor or level name')).toHaveValue('Mezzanine')
-    await expect(page.getByText('Building and floor approved for placement.', { exact: false })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Confirm Location' })).toBeEnabled()
+  } finally { await context.close() }
+})
+
+async function capture(page, kind) {
+  await mkdir("docs/screenshots/phase7a", { recursive: true })
+  await page.screenshot({ path: "docs/screenshots/phase7a/" + kind + ".png", fullPage: true })
+}
+
+test('late outdoor validation cannot confirm a changed radius', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 850 } })
+  try {
+    await mockAccount(context, admin, { allowed: { [admin]: true } })
+    let release
+    const slow = new Promise(resolve => { release = resolve })
+    await context.route('**/rpc/preview_treasure_zone', async route => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      const { p_radius: radius } = route.request().postDataJSON()
+      if (radius !== 85) await slow
+      await route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: radius === 85
+        ? { error: 'outside_approved_area' } : { id: treasure, lon: 0, lat: 0, radius } })
+    })
+    const page = await context.newPage()
+    await page.goto('http://127.0.0.1:4194/hide')
+    await page.getByRole('button', { name: 'Open owner test lab' }).click()
+    await page.getByLabel('Title', { exact: true }).fill('Fictional slow preview')
+    await page.getByLabel('Story').fill('A delayed response in the fictional lab.')
+    await page.getByLabel('Field clue 1').fill('Public path')
+    await page.getByRole('button', { name: 'Continue to location' }).click()
+    const started = page.waitForRequest(r => r.method() === 'POST' && r.url().endsWith('/preview_treasure_zone'))
+    await page.getByRole('button', { name: 'Use Test Location' }).click()
+    await started
+    const confirm = page.getByRole('button', { name: 'Confirm Location' })
+    await expect(confirm).toBeDisabled()
+    await page.getByRole('slider').fill('85')
+    await expect(page.locator('.action-reason')).toContainText('outside an approved placement area')
+    const finished = page.waitForResponse(r => r.url().endsWith('/preview_treasure_zone'))
+    release()
+    await finished
+    await expect(confirm).toBeDisabled()
+    await expect(page.locator('.action-reason')).toContainText('outside an approved placement area')
   } finally { await context.close() }
 })
