@@ -1,5 +1,5 @@
 /* global document */
-// Run through verify_phase6c.ps1. All mutations use unique, expiring lab-only identities.
+// Run through verify_phase6e.ps1. All mutations use unique, expiring lab-only identities.
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
@@ -46,6 +46,9 @@ async function reviewPublish(page) {
   await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Publish Treasure' }).click()
   await page.getByText('Treasure published.').waitFor({ timeout: 90000 })
+  await page.getByRole('heading', { name: 'Attach this code to your treasure' }).waitFor()
+  await page.getByRole('button', { name: 'Copy Code' }).click()
+  await page.getByText('Code copied.').waitFor()
   return (await page.locator('.code-note').innerText()).replace(/[\s-]/g, '').toUpperCase()
 }
 try {
@@ -74,6 +77,7 @@ try {
   browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
   const context = await browser.newContext({ viewport: { width: 390, height: 850 }, hasTouch: true,
     geolocation: { longitude: 0, latitude: 0, accuracy: 12 }, permissions: ['geolocation'], reducedMotion: 'reduce' })
+  await context.grantPermissions(['geolocation', 'clipboard-write'], { origin })
   const finderContext = await browser.newContext({ viewport: { width: 390, height: 850 }, hasTouch: true, reducedMotion: 'reduce' })
   const page = await context.newPage(), finder = await finderContext.newPage()
   page.setDefaultTimeout(45000); finder.setDefaultTimeout(45000)
@@ -123,12 +127,14 @@ try {
   stage = 'unmapped indoor publication'
   await page.goto(origin + '/hide')
   await fillDraft(page, indoorTitle)
+  await page.locator('input[type=file]').setInputFiles({ name: 'indoor.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64') })
+  await page.getByAltText('Selected photograph preview').waitFor()
   await page.getByRole('button', { name: 'Continue to location' }).click()
   await page.getByRole('button', { name: 'Indoor', exact: true }).click()
   await page.getByLabel('Building name').fill('Fictional annex ' + run)
   await page.getByLabel('Floor', { exact: true }).selectOption('other')
   await page.getByLabel('Floor or level name').fill('Mezzanine')
-  await page.getByLabel('Permitted room or area (optional)').fill('Public reading area')
+  await page.getByLabel('Room or nearby landmark (optional)').fill('Public reading area')
   await page.getByLabel('Additional location description (optional)').fill('Beside the fictional noticeboard')
   const indoorCode = await reviewPublish(page)
   assert.match(indoorCode, /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/)
@@ -145,7 +151,7 @@ try {
   const cards = good(await accounts[0].client.rpc('explore_treasures', { p_campus: lab }))
   const outdoor = cards.find(c => c.title === outdoorTitle), indoor = cards.find(c => c.title === indoorTitle)
   const known = cards.find(c => c.title === knownTitle)
-  assert.ok(outdoor && indoor && known && known.building_lon != null && known.building_lat != null && outdoor.photo_id)
+  assert.ok(outdoor && indoor && known && known.building_lon != null && known.building_lat != null && outdoor.photo_id && indoor.photo_id)
   assert.equal(indoor.building_lon, null); assert.equal(indoor.floor_label, 'Mezzanine')
   for (const card of [outdoor, indoor]) for (const field of ['exact_point','point_lon','point_lat','discovery_code','room_hint']) assert.ok(!(field in card))
   // The public centre is offset from the known fictional test point.
@@ -155,7 +161,7 @@ try {
   await page.getByRole('button', { name: `Select ${knownTitle} building` }).waitFor()
   await page.getByRole('button', { name: `Select ${knownTitle} building` }).click()
   await page.getByText('Fictional Studio · Floor 12').waitFor()
-  await page.getByText('1 indoor treasure lacks a verified map position').waitFor()
+  await page.locator('.indoor-link').waitFor()
   assert.equal(await page.locator('.mobile-count').innerText(), `${cards.length} active treasures`)
   await page.getByRole('link', { name: 'List', exact: true }).click()
   await page.getByRole('heading', { name: outdoorTitle }).waitFor(); await page.getByRole('heading', { name: indoorTitle }).waitFor()
@@ -166,11 +172,14 @@ try {
   assert.equal(racing.map(good).filter(r => r.ok).length, 1)
   stage = 'second-account claims and archive'
   for (const [title, code, card] of [[outdoorTitle, outdoorCode, outdoor], [indoorTitle, indoorCode, indoor]]) {
-    await finder.goto(origin + '/treasures/' + card.id)
+    await finder.goto(origin + '/explore/list')
+    await finder.getByRole('heading', { name: title }).click()
+    await finder.getByText('Look in the public test area.', { exact: false }).waitFor()
+    if (card.id === indoor.id) await finder.getByText('Map position unavailable.', { exact: false }).waitFor()
     await finder.getByRole('link', { name: 'I found it' }).click()
-    await finder.getByLabel('Discovery code').fill('0'.repeat(32))
+    await finder.getByLabel('Discovery code').fill(code === 'ZZZZZZZZ' ? 'YYYYYYYY' : 'ZZZZZZZZ')
     await finder.getByRole('button', { name: 'Verify & claim' }).click()
-    await finder.getByRole('alert').waitFor()
+    await finder.getByRole('alert').filter({ hasText: 'could not be verified' }).waitFor()
     await finder.getByLabel('Discovery code').fill(code.match(/.{1,8}/g).join(' - ').toLowerCase())
     await finder.getByRole('button', { name: 'Verify & claim' }).click()
     const pending = card.id === outdoor.id
