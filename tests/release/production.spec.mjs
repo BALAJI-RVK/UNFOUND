@@ -43,7 +43,8 @@ test('production guest journey, responsive map and failed transactions under CSP
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   }
   await page.getByRole('link', { name: 'List', exact: true }).click()
-  await page.getByRole('link', { name: /Fictional field letter/ }).click()
+  await expect(page).toHaveURL(/\/explore\/list/)
+  await page.getByRole('heading', { name: 'Fictional field letter', exact: true }).click()
   await expect(page.getByText('Look near the public path.')).toBeVisible()
   await page.getByRole('button', { name: 'Report' }).click()
   await page.getByRole('button', { name: 'Submit report' }).click()
