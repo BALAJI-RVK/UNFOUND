@@ -225,8 +225,22 @@ try {
     p_email:'unfound-test-' + run + '-rejected@example.invalid',p_student:'REJECT-' + run.slice(0,8) }))
   good(await admin.c.rpc('admin_reject_access',{ p_campus:campus,p_id:rejected }))
   denied(await admin.c.rpc('admin_issue_manual_invitation',{ p_campus:campus,p_request:rejected,p_user:null,p_hash:'0'.repeat(64) }))
-  const rid = good(await admin.c.rpc('admin_create_invitation',{ p_campus:campus,p_name:'Fictional New',
-    p_email:emails[3],p_student:'TEST-' + run.slice(0,8) }))
+  // The public endpoint targets the provisional campus. Move only this random,
+  // fictional request to the isolated test campus before approving it.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await fetch(url + '/functions/v1/onboarding/request', { method:'POST',
+      headers:{ apikey:key, 'content-type':'application/json' },
+      body:JSON.stringify({ name:'Fictional New', email:emails[3], student:'TEST-' + run.slice(0,8) }) })
+    assert.equal(response.status,202)
+  }
+  const moved = await sql(`with moved as (
+    update unfound_private.access_requests set campus_id='${campus}' where email='${emails[3]}' returning id
+  ), audit as (update unfound_private.onboarding_audit set campus_id='${campus}'
+    where request_id in (select id from moved) returning id) select id from moved;`)
+  assert.equal(moved.length,1)
+  const rid = moved[0].id
+  const pendingRequest = good(await admin.c.rpc('admin_access_requests', { p_campus:campus })).find(r => r.id === rid)
+  assert.equal(pendingRequest.status,'pending')
   denied(await admin.c.rpc('admin_create_invitation',{ p_campus:campus,p_name:'Fictional New',
     p_email:emails[3],p_student:'TEST-' + run.slice(0,8) }))
   const legacy = await fetch(url + '/functions/v1/onboarding/invite',{ method:'POST', headers:{ apikey:key,
@@ -235,6 +249,8 @@ try {
   const auth = { authorization:'Bearer ' + admin.session.access_token }
   let issue = await api('issue',{ campus,request:rid },auth)
   assert.equal(issue.status,200)
+  const approvedRequest = good(await admin.c.rpc('admin_access_requests', { p_campus:campus })).find(r => r.id === rid)
+  assert.equal(approvedRequest.status,'approved')
   stage = 'issuer revocation'
   await sql(`delete from unfound_private.campus_roles where user_id='${admin.id}' and campus_id='${campus}';`)
   try { assert.equal((await api('redeem',{ token:issue.data.token,password:password() })).status,403) }
@@ -272,6 +288,8 @@ try {
   const recovered = client()
   good(await recovered.auth.signInWithPassword({ email:emails[3],password:next }))
   stage = 'suspended existing session'
+    denied(await admin.c.rpc('admin_suspend_student', { p_campus: campus, p_user: admin.id }))
+    assert.equal(good(await admin.c.rpc('campus_access', { p_campus: campus })).admin, true)
   good(await admin.c.rpc('admin_suspend_student',{ p_campus:campus,p_user:login.user.id }))
   assert.equal(good(await recovered.rpc('campus_access',{ p_campus:campus })).member,false)
   denied(await recovered.rpc('publish_treasure',{ p_campus:campus,p_data:draft }))
@@ -321,7 +339,8 @@ try {
     await sql(`begin;
       delete from unfound_private.creator_attestations where campus_id='${campus}';
       delete from unfound_private.manual_invitations where campus_id='${campus}';
-      delete from unfound_private.onboarding_audit where campus_id in ('${campus}','${other}');
+      delete from unfound_private.onboarding_audit where campus_id in ('${campus}','${other}')
+        or request_id in (select id from unfound_private.access_requests where email in (${emails.map(e => "'" + e + "'").join(',')}));
       delete from unfound_private.access_requests where campus_id in ('${campus}','${other}') or email in (${emails.map(e => "'" + e + "'").join(',')});
       delete from unfound_private.guest_windows where
         (scope in ('claim:guest','report:guest') and digest in (select id::text from unfound_private.guest_identities where campus_id in ('${campus}','${other}')))
