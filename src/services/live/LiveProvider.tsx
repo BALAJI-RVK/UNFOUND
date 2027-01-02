@@ -48,6 +48,7 @@ function ConnectedProvider({ backend, children }: {
   const queryClient = useQueryClient(), { pathname, search } = useLocation()
   const [session, setSession] = useState<Session | null>(null), [ready, setReady] = useState(false)
   const identity = useRef<string | null>(null)
+  const previouslyMember = useRef(false)
   const [choice, setChoice] = useState<{ user: string; id: string } | null>(null)
   const [publication, setPublication] = useState<LiveState['publication']>(null)
   const [now, setNow] = useState(Date.now), [online, setOnline] = useState(navigator.onLine)
@@ -86,8 +87,18 @@ function ConnectedProvider({ backend, children }: {
   const access = useQuery({
     queryKey: key('access', campusId), enabled: !!uid && !!campusId,
     queryFn: async () => accessSchema.parse(await backend.memberships.access(campusId!)),
+    staleTime: 0, refetchInterval: 15_000, refetchOnWindowFocus: 'always',
   })
-  const member = access.data?.member ?? false
+  const member = !access.isError && (access.data?.member ?? false)
+  useEffect(() => {
+    if (previouslyMember.current && !member && uid) {
+      setPublication(null)
+      const protectedKeys = new Set(['locations', 'explore', 'collection', 'detail', 'stats', 'image', 'reports', 'onboarding', 'review'])
+      queryClient.removeQueries({ predicate: q => q.queryKey[0] === 'live' && q.queryKey[1] === uid
+        && protectedKeys.has(String(q.queryKey[2])) })
+    }
+    previouslyMember.current = member
+  }, [member, uid, queryClient])
   const publicRoute = pathname === '/auth' || pathname === '/auth/callback'
   const membershipRoute = pathname === '/membership'
   const campusData = member && !publicRoute && !membershipRoute

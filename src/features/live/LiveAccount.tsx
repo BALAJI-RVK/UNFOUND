@@ -9,6 +9,8 @@ import { useDemo } from '../../demo/context'
 import { useLive } from '../../services/live/LiveProvider'
 import { uploadWithProgress, imageBlob } from '../../services/live/uploads'
 import { PhotoPicker } from '../treasures/CreationFlow'
+import { AccessForm, ConfirmAction, LiveOnboarding } from './Onboarding'
+import { onboarding } from '../../services/onboarding'
 
 const credentials = z.object({ email: z.email(), password: z.string().min(8) })
 const passwordSchema = z.string().min(8, 'Use at least 8 characters.')
@@ -18,7 +20,12 @@ export function LiveAuth() {
   const { backend, session, member, authReady } = useLive(), navigate = useNavigate()
   const [recover, setRecover] = useState(false), [email, setEmail] = useState(''), [password, setPassword] = useState('')
   const [error, setError] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false)
+  const [request, setRequest] = useState(() => new URLSearchParams(window.location.search).get('request') === '1')
   if (session && !recover) return authReady ? <Navigate to={member ? '/explore' : '/membership'} replace /> : <p role="status">Restoring session…</p>
+  if (request) return <main className="content-page auth-page"><div className="page-heading"><h1 className="wordmark">UNFOUND</h1></div>
+    <h1>Request campus access</h1><p className="muted">An administrator will review your details before an invitation is issued.</p>
+    <AccessForm label="Submit request" submit={async fields => { await onboarding.request(fields) }} />
+    <Button variant="ghost" onClick={() => setRequest(false)}>Back to sign in</Button></main>
   async function submit(e: FormEvent) {
     e.preventDefault(); if (busy) return
     setError(''); setNotice(''); setBusy(true)
@@ -44,6 +51,7 @@ export function LiveAuth() {
       <ErrorMessage>{error}</ErrorMessage>{notice && <p role="status">{notice}</p>}
       <Button type="submit" disabled={busy}>{busy ? 'Please wait…' : recover ? 'Request recovery link' : 'Sign in'}</Button>
       <Button variant="ghost" onClick={() => { setRecover(!recover); setError(''); setNotice('') }}>{recover ? 'Back to sign in' : 'Forgot password?'}</Button>
+      {!recover && <Button variant="ghost" onClick={() => setRequest(true)}>Request access</Button>}
     </form>
   </main>
 }
@@ -79,14 +87,8 @@ export function AuthCallback() {
 
 export function Membership() {
   const live = useLive(), navigate = useNavigate(), { state } = useLocation()
-  const [selected, setSelected] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  const [selected, setSelected] = useState(''), [error, setError] = useState('')
   const campus = selected || live.campus?.id || live.campuses[0]?.id || ''
-  async function request() {
-    if (!campus || busy) return
-    setBusy(true); setError('')
-    try { await live.backend.memberships.request(campus); live.selectCampus(campus); await live.refresh() }
-    catch { setError('Membership request could not be submitted.') } finally { setBusy(false) }
-  }
   async function logout() {
     await live.backend.auth.logout(); navigate('/auth', { replace: true })
   }
@@ -100,9 +102,9 @@ export function Membership() {
     <div className="form-stack"><label className="field">Campus<select value={campus} onChange={e => setSelected(e.target.value)}>
       {live.campuses.map(c => <option key={c.id} value={c.id}>{c.name} · {c.university_name}</option>)}
     </select></label>
-      <Button variant="secondary" disabled={!campus || busy} onClick={() => { live.selectCampus(campus); navigate('/membership', { replace: true }) }}>Select campus</Button>
-      {live.accessStatus !== 'pending' && live.accessStatus !== 'suspended' && !live.member &&
-        <Button disabled={!campus || busy} onClick={() => void request()}>Request membership</Button>}
+      <Button variant="secondary" disabled={!campus} onClick={() => { live.selectCampus(campus); navigate('/membership', { replace: true }) }}>Select campus</Button>
+      {live.accessStatus !== 'suspended' && !live.member && <Button onClick={() => void live.backend.auth.logout()
+        .then(() => navigate('/auth?request=1', { replace: true })).catch(() => setError('Sign out failed. Try again.'))}>Request access</Button>}
       {live.member && <ActionLink to="/explore">Continue to explore</ActionLink>}
       <ErrorMessage>{error}</ErrorMessage><Button variant="ghost" onClick={() => void logout().catch(() => setError('Sign out failed. Try again.'))}>Sign out</Button>
     </div>
@@ -151,38 +153,34 @@ export function LiveProfile() {
 }
 
 export function LiveModeration() {
-  const live = useLive(), [tab, setTab] = useState<'reports' | 'members'>('reports')
+  const live = useLive(), [tab, setTab] = useState<'reports' | 'onboarding'>('reports')
   const [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const uid = live.session?.user.id, campus = live.campus?.id
   const reports = useQuery({ queryKey: ['live', uid, 'reports', campus],
     queryFn: () => live.backend.moderation.queue(campus!), enabled: !!campus && live.admin && tab === 'reports' })
-  const members = useQuery({ queryKey: ['live', uid, 'review', campus],
-    queryFn: () => live.backend.memberships.reviewQueue(campus!), enabled: !!campus && live.admin && tab === 'members' })
   async function act(fn: () => Promise<unknown>) {
     if (busy) return
     setBusy(true); setError('')
     try { await fn(); await live.refresh() } catch { setError('Review failed. Check your access and retry.') } finally { setBusy(false) }
   }
   if (!live.admin || !campus) return <Screen title="Moderation" back="/profile"><p role="alert">Administrator access required.</p></Screen>
-  const query = tab === 'reports' ? reports : members
   return <Screen title="Moderation" back="/profile"><div className="chips">
     <Button variant={tab === 'reports' ? 'primary' : 'secondary'} onClick={() => setTab('reports')}>Reports</Button>
-    <Button variant={tab === 'members' ? 'primary' : 'secondary'} onClick={() => setTab('members')}>Memberships</Button></div>
+    <Button variant={tab === 'onboarding' ? 'primary' : 'secondary'} onClick={() => setTab('onboarding')}>Student access</Button></div>
+    {tab === 'onboarding' && uid ? <LiveOnboarding campus={campus} user={uid} /> : <>
     <ErrorMessage>{error}</ErrorMessage>
-    {query.isPending && <p role="status">Loading review queue…</p>}
-    {query.error && <><ErrorMessage>Unable to load the queue.</ErrorMessage><Button variant="secondary" onClick={() => void query.refetch()}>Retry</Button></>}
-    {tab === 'reports' ? reports.data?.filter(r => r.status === 'open').map(r => <article className="outlined management-card" key={r.id}>
+    {reports.isPending && <p role="status">Loading review queue…</p>}
+    {reports.error && <><ErrorMessage>Unable to load the queue.</ErrorMessage><Button variant="secondary" onClick={() => void reports.refetch()}>Retry</Button></>}
+    {reports.data?.filter(r => r.status === 'open').map(r => <article className="outlined management-card" key={r.id}>
       <strong>{r.reason}</strong><p>{r.details || 'No additional details.'}</p>
       <Link to={`/treasures/${r.treasure_id}`}>View listing</Link>
-      <div className="chips">{(['dismissed', 'removed'] as const).map(a => <Button key={a} disabled={busy}
-        variant={a === 'removed' ? 'danger' : 'secondary'} onClick={() => void act(() => live.backend.moderation.resolve(r.id, a, 'Administrator review'))}>
-        {a === 'removed' ? 'Remove listing' : 'Dismiss'}</Button>)}</div>
-    </article>) : members.data?.map(m => <article className="outlined management-card" key={m.user_id}>
-      <strong>{m.display_name}</strong><p>{m.status}</p><div className="chips">
-        <Button disabled={busy} onClick={() => void act(() => live.backend.memberships.review(campus, m.user_id, 'verified'))}>Approve</Button>
-        <Button variant="secondary" disabled={busy} onClick={() => void act(() => live.backend.memberships.review(campus, m.user_id, 'suspended'))}>Suspend</Button>
-      </div></article>)}
-    {!query.isPending && !query.error && (query.data?.filter(x => x.status === 'open' || x.status === 'pending').length ?? 0) === 0 &&
+      <div className="chips"><Button variant="secondary" disabled={busy} onClick={() => void act(() => live.backend.moderation.resolve(r.id, 'dismissed', 'Administrator review'))}>Dismiss</Button>
+        <ConfirmAction label="Remove listing" title="Remove listing?" description="This hides the listing from campus discovery."
+          disabled={busy} action={async () => { await live.backend.moderation.resolve(r.id, 'removed', 'Administrator review'); await live.refresh() }} />
+      </div>
+    </article>)}
+    {!reports.isPending && !reports.error && (reports.data?.filter(x => x.status === 'open').length ?? 0) === 0 &&
       <p role="status">No pending items.</p>}
+    </>}
   </Screen>
 }
