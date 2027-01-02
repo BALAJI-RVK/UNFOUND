@@ -13,7 +13,10 @@ The architecture and Stitch design are approved. The frontend supports live deve
 - Phase 3 adds MapLibre, a local OSM extract, opt-in device location, meter-based search zones and provisional boundary checks.
 - Geographic unit and Playwright tests cover boundary behavior, map interaction, location fallbacks and responsive layouts. Field GPS tests and campus access review remain pending.
 - Phase 4C connects live authentication, campus access, discovery, creation, claims, archives, profiles and moderation while retaining demo mode. See [Phase 4C](PHASE_4C.md).
+- Phase 5A.1 audits the current interface and proposes Gallery Discovery refinements. See the [audit](UI_UX_AUDIT.md) and [refinement plan](DESIGN_REFINEMENT_PLAN.md). Visual implementation awaits approval.
 - Scheduled cleanup operations, production deployment and campus approval remain pending.
+
+UNFOUND has no AI-powered product features. Codex and Google Stitch are development tools.
 
 ## Delivery phases
 

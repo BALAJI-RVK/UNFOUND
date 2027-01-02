@@ -4,7 +4,7 @@
 
 UNFOUND helps verified KL University students hide and discover physical creative works in approved campus areas. Examples include artwork, letters, books and handmade objects. The experience combines public search areas, riddles and clues with a secret code placed with the physical item. Build a distinct identity through Google Stitch. The reference concept is physical art discovery at Hidden Art Club; its homepage was inaccessible during review. No branding, assets or interface are approved for reuse.
 
-The MVP serves one campus with a configurable boundary. Chat, payments, complex AI, AR, native apps and advanced gamification are excluded. All placements must be safe and publicly accessible within permitted areas. No private, restricted, hazardous or disruptive locations.
+The MVP serves one campus with a configurable boundary. Chat, payments, augmented reality, native apps and advanced gamification are excluded. UNFOUND has no AI-powered product features. Codex and Google Stitch are development tools. All placements must be safe and publicly accessible within permitted areas. No private, restricted, hazardous or disruptive locations.
 
 ## Users and acceptance criteria
 
