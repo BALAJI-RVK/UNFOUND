@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { ActionLink, ErrorMessage, Screen } from '../../components/Screen'
-import { Button, Field } from '../../components/ui'
+import { Button } from '../../components/ui'
 import { useDemo } from '../../demo/context'
 import { PhotoPicker } from '../treasures/CreationFlow'
 import { ArtworkRow } from '../treasures/Details'
+import { DiscoveryCodeCard, DiscoveryCodeInput } from './DiscoveryCode'
 
 export function Claim() {
   const { id } = useParams(), { treasures, service } = useDemo(), navigate = useNavigate()
@@ -20,7 +21,7 @@ export function Claim() {
     action={<Button type="submit" form="claim-form" className="full">Verify & claim</Button>}>
     <ArtworkRow treasure={t} />
     <form id="claim-form" className="form-stack" onSubmit={submit}>
-      <Field label="Discovery code" value={code} onChange={e => setCode(e.target.value)} required autoComplete="off" />
+      <DiscoveryCodeInput value={code} onChange={setCode} />
       <p className="muted">Demo code for this treasure · <strong>{t.code}</strong></p>
       <PhotoPicker value={proof} onChange={setProof} label="Proof photograph (optional)" />
       <ErrorMessage>{error}</ErrorMessage>
@@ -39,14 +40,10 @@ export function DiscoverySuccess() {
 export function PublishConfirmation() {
   const { state } = useLocation(), { treasures, account } = useDemo()
   const t = treasures.find(x => x.id === state?.id && x.creatorId === account?.id)
-  const [copied, setCopied] = useState(false), [error, setError] = useState('')
-  return <Screen title="Publish confirmation" action={<ActionLink to="/my-treasures">View my treasures</ActionLink>}>
+  return <Screen title="Publish confirmation">
     {t ? <><h1>{state?.edited ? 'Changes saved.' : 'Treasure published.'}</h1>
-      <div className="outlined"><small>Discovery code · Creator copy</small><p className="code-note">{t.code}</p>
-        <Button variant="secondary" onClick={async () => {
-          try { await navigator.clipboard.writeText(t.code); setCopied(true) } catch { setError('Copy unavailable. Select the code manually.') }
-        }}>{copied ? 'Copied' : 'Copy code'}</Button><ErrorMessage>{error}</ErrorMessage></div>
-      <ArtworkRow treasure={t} /></> : <p>No recent publication.</p>}
+      <DiscoveryCodeCard code={t.code} demo /><ArtworkRow treasure={t} />
+      <ActionLink to={`/treasures/${t.id}`}>View Treasure</ActionLink></> : <p>No recent publication.</p>}
     <ActionLink to="/explore">Return to explore</ActionLink>
   </Screen>
 }

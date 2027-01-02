@@ -18,7 +18,8 @@ async function post(action: string, body: object, extra: Record<string, string> 
   if (!response.ok) {
     const error = z.object({ error: z.string() }).safeParse(result)
     throw new Error(response.status === 429 ? 'Too many attempts. Try again later.' :
-      error.success && error.data.error === 'claim_unavailable' ? 'Unable to claim. Check the code and availability.' :
+      error.success && error.data.error === 'claim_unavailable' ? 'Check the code. This treasure may already be discovered, expired or unavailable.' :
+      action === 'claim' ? 'The code could not be verified or the treasure is unavailable. Check campus access and try again.' :
         'Access could not be verified. Check the details and try again.')
   }
   return result
@@ -51,13 +52,17 @@ export async function openGuest(campus: string, fix: PositionFix, previous?: Gue
   if (result.eligibility !== 'inside' || !result.token || !result.expires_at) return { eligibility: result.eligibility }
   return { eligibility: result.eligibility, session: { token: result.token, key, publicKey, expires: result.expires_at, cacheId: crypto.randomUUID() } satisfies GuestSession }
 }
-export async function guestRequest(session: GuestSession, action: 'list' | 'detail' | 'image' | 'claim' | 'report' | 'close', body: object = {}) {
+export async function guestRequest(session: GuestSession, action: 'list' | 'detail' | 'image' | 'claim' | 'report' | 'close' | 'history', body: object = {}) {
   if (Date.parse(session.expires) <= Date.now()) throw new Error('Guest session expired. Check your location again.')
   return post(action, body, await proof(session, action, body))
 }
 export async function issueInvitation(jwt: string, campus: string, target: { request?: string; user?: string }) {
   return z.object({ id: z.string().uuid(), token: z.string().regex(/^[0-9a-f]{64}$/), expires_at: z.string() })
     .parse(await post('issue', { campus, ...target }, { Authorization: 'Bearer ' + jwt }))
+}
+export async function issueLabInvitation(jwt: string, email: string) {
+  return z.object({ id: z.string().uuid(), token: z.string().regex(/^[0-9a-f]{64}$/), expires_at: z.string() })
+    .parse(await post('issue-lab', { email }, { Authorization: 'Bearer ' + jwt }))
 }
 export async function redeemInvitation(token: string, password: string) {
   await post('redeem', { token, password })

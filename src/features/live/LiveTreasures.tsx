@@ -21,6 +21,9 @@ import { ConfirmAction } from './Onboarding'
 import { BuildingSelector } from '../../components/BuildingSelector'
 import { LabBuildingCreator } from './LabBuildingCreator'
 import { clearIndoorDraft, readIndoorDraft, saveIndoorDraft } from '../../services/live/indoor-draft'
+import { DiscoveryCodeCard, DiscoveryCodeInput } from '../discovery/DiscoveryCode'
+import { normalizeDiscoveryCode, validDiscoveryCode } from '../discovery/code'
+import { treasureStatusLabel } from '../discovery/status'
 
 const safeErrors = new Set([
   'Select a public search zone and a private hiding point.',
@@ -37,7 +40,9 @@ const failure = (e: unknown) => e instanceof Error && safeErrors.has(e.message)
   ? e.message : 'The request could not be completed. Check your connection and retry.'
 
 export function LiveCreation() {
-  const { treasures, account } = useDemo(), [params] = useSearchParams()
+  const { treasures, account } = useDemo(), live = useLive(), [params] = useSearchParams()
+  if (live.campus?.id === ownerLabId && !live.canPublish) return <Screen title="Hide a treasure">
+    <p>This test account has explorer access only.</p><ActionLink to="/explore">Return to explore</ActionLink></Screen>
   const editId = params.get('edit'), existing = treasures.find(t => t.id === editId && t.creatorId === account?.id && t.status === 'Active' && !t.hidden)
   if (editId) return existing ? <LiveEdit id={existing.id} /> : <Screen title="Edit treasure"><p>Treasure cannot be edited.</p><ActionLink to="/my-treasures">My treasures</ActionLink></Screen>
   return <NewTreasure />
@@ -179,7 +184,7 @@ function NewTreasure() {
     action={<Button type="submit" form="live-create" className="full" disabled={busy || step === 3 && !live.canPublish}>
       {busy ? `Publishing… ${progress}%` : step === 1 ? 'Continue to location →' : step === 2 ? confirmed ? 'Review Treasure' : 'Confirm Location' : 'Publish Treasure'}</Button>}>
     <form id="live-create" className="form-stack" onSubmit={submit}>
-      {!live.canPublish && <p role="status" className="muted">You can prepare an indoor draft and request a location. Publishing remains unavailable until the campus placement policy is approved.</p>}
+      {!live.canPublish && <p role="status" className="muted">Publishing is unavailable for this account or campus. You can prepare an indoor draft and request a location.</p>}
       {step === 1 && restored && <div><p role="status">Your pending indoor draft was restored on this device.</p>
         <Button variant="secondary" onClick={() => {
           if (window.confirm('Discard this saved draft?')) { clearIndoorDraft(uid, campusId); setSavePending(false); navigate('/explore') }
@@ -310,7 +315,7 @@ export function LiveClaim() {
   const uploaded = useRef<{ image: string; id: string } | null>(null)
   async function submit(e: FormEvent) {
     e.preventDefault(); if (!id || busy || !live.session) return
-    if (!/^[0-9a-f]{32}$/i.test(code.trim())) { setError('Enter the 32-character discovery code.'); return }
+    if (!validDiscoveryCode(code)) { setError('Enter the 32-character code from the treasure. Spaces and hyphens are allowed.'); return }
     setBusy(true); setError('')
     try {
       let proofId: string | undefined
@@ -318,16 +323,21 @@ export function LiveClaim() {
         if (uploaded.current?.image === proof) proofId = uploaded.current.id
         else { proofId = await imageUpload.upload('discovery-proofs', proof, live.session, setProgress); uploaded.current = { image: proof, id: proofId } }
       }
-      const result = await live.backend.discovery.claim(id, code.trim(), proofId)
-      if (!result.ok) throw new Error(result.error === 'Try again later' ? 'Too many attempts. Try again later.' : 'Unable to claim. Check the code and availability.')
+      const result = await live.backend.discovery.claim(id, normalizeDiscoveryCode(code), proofId)
+        if (!result.ok) {
+          setError(result.error === 'Try again later' ? 'Too many attempts. Try again later.' :
+            'The code could not be verified, or the treasure is already discovered, expired or unavailable. Check the code and listing.')
+          await live.refresh(); return
+        }
       setCode(''); await live.refresh()
       navigate('/discovery/success', { replace: true, state: { id, status: result.status } })
     } catch (err) { setError(failure(err)) } finally { setBusy(false) }
   }
-  if (!t || t.status !== 'Active' || t.expires <= now || t.creatorId === account?.id) return <Screen title="Claim treasure"><p>Treasure is unavailable for claiming.</p><ActionLink to="/explore">Return to explore</ActionLink></Screen>
+  if (!t || t.status !== 'Active' || t.expires <= now || t.pendingDiscovery || t.creatorId === account?.id) return <Screen title="Claim treasure"><p>{t ? treasureStatusLabel(t, now) : 'Treasure unavailable'}.</p><ActionLink to="/explore">Return to explore</ActionLink></Screen>
   return <Screen title="Claim treasure" back={`/treasures/${t.id}`} action={<Button type="submit" form="live-claim" className="full" disabled={busy}>{busy ? 'Verifying…' : 'Verify & claim'}</Button>}>
     <ArtworkRow treasure={t} /><form id="live-claim" className="form-stack" onSubmit={submit}>
-      <Field label="Discovery code" type="password" autoComplete="off" value={code} onChange={e => setCode(e.target.value)} required />
+      <DiscoveryCodeInput value={code} onChange={setCode} />
+      {t.requiresConfirmation && <p className="muted">The creator will review your claim. Your discovery is confirmed after they approve it.</p>}
       <PhotoPicker value={proof} onChange={setProof} label="Proof photograph (optional)" />
       {busy && <p role="status">Uploading or verifying · {progress}%</p>}<ErrorMessage>{error}</ErrorMessage>
       {imageUpload.uploading && <><p role="status">{imageUpload.retryMessage || 'Uploading photograph…'}</p>
@@ -347,30 +357,28 @@ export function LiveSuccess() {
 }
 
 export function LivePublication() {
-  const live = useLive(), { treasures } = useDemo(), [copied, setCopied] = useState(false), [error, setError] = useState('')
+  const live = useLive(), { treasures } = useDemo()
   const t = treasures.find(x => x.id === live.publication?.id)
-  return <Screen title="Publish confirmation" action={<ActionLink to="/my-treasures">View my treasures</ActionLink>}>
-    {live.publication ? <><h1>Treasure published.</h1><div className="outlined"><small>Discovery code · Creator copy</small>
-      <p className="code-note">{live.publication.code}</p><Button variant="secondary" onClick={async () => {
-        try { await navigator.clipboard.writeText(live.publication!.code); setCopied(true) } catch { setError('Copy unavailable. Select the code manually.') }
-      }}>{copied ? 'Copied' : 'Copy code'}</Button><ErrorMessage>{error}</ErrorMessage></div>
-      {t && <ArtworkRow treasure={t} />}</> : <p>The code is no longer available in this session.</p>}
+  return <Screen title="Publish confirmation">
+    {live.publication ? <><h1>Treasure published.</h1><DiscoveryCodeCard code={live.publication.code} />
+      {t && <ArtworkRow treasure={t} />}<ActionLink to={`/treasures/${live.publication.id}`}>View Treasure</ActionLink></>
+      : <p>The code is no longer available in this session.</p>}
     <ActionLink to="/explore">Return to explore</ActionLink>
   </Screen>
 }
 
 export function LiveMyTreasures() {
-  const live = useLive(), { treasures, account } = useDemo()
+  const live = useLive(), { treasures, account, now } = useDemo()
   const [filter, setFilter] = useState<Status | 'Removed'>('Active'), [error, setError] = useState('')
   const own = treasures.filter(t => t.creatorId === account?.id)
   const items = own.filter(t => filter === 'Removed' ? t.hidden : !t.hidden && t.status === filter)
   const change = useMutation({ mutationFn: ({ id, state }: { id: string; state: 'missing' | 'expired' }) => live.backend.treasures.changeState(id, state),
     onSuccess: () => live.refresh(), onError: () => setError('Update failed. Please retry.'), gcTime: 0 })
   return <Screen title="My treasures" back="/profile" action={<ActionLink to="/hide">Hide a treasure</ActionLink>}>
-    <div className="chips">{[...statuses, 'Removed' as const].map(s => <Button key={s} variant={filter === s ? 'primary' : 'secondary'} onClick={() => setFilter(s)}>{s}</Button>)}</div>
+    <div className="chips">{[...statuses, 'Removed' as const].map(s => <Button key={s} variant={filter === s ? 'primary' : 'secondary'} onClick={() => setFilter(s)}>{s === 'Active' ? 'Available' : s === 'Claimed' ? 'Discovered' : s}</Button>)}</div>
     <ErrorMessage>{error}</ErrorMessage>
     {items.map(t => <article className="outlined management-card" key={t.id}><ArtworkRow treasure={t} />
-      <p className="muted">{t.hidden ? 'Removed by moderation' : t.status} · {t.place.mode === 'outdoor' ? `${t.place.radius} m search zone` : `${t.place.building} · Floor ${t.place.floor}`}</p>
+      <p className="muted">{t.hidden ? 'Removed by moderation' : treasureStatusLabel(t, now)} · {t.place.mode === 'outdoor' ? `${t.place.radius} m search zone` : `${t.place.building} · Floor ${t.place.floor}`}</p>
       <div className="chips"><Link className="button button-secondary" to={`/treasures/${t.id}`}>View listing</Link>
         {live.campus?.id === ownerLabId && live.admin && <ConfirmAction label="Delete test treasure"
           title="Delete this test treasure?" description="The test listing, claims and associated unshared images will be removed."
@@ -385,7 +393,7 @@ export function LiveMyTreasures() {
             <p>Remove this treasure from active discovery?</p><Button variant="danger" disabled={change.isPending} onClick={() => { setError(''); change.mutate({ id: t.id, state }) }}>Confirm</Button>
           </Overlay>)}
         </>}
-      </div>{t.status === 'Active' && !t.hidden && <PendingClaims id={t.id} />}</article>)}
+      </div>{t.status === 'Active' && !t.hidden && <PendingClaims id={t.id} pending={!!t.pendingDiscovery} />}</article>)}
     {!items.length && <p role="status">No {filter.toLowerCase()} treasures.</p>}
     {live.hasMore && <Button variant="secondary" disabled={live.loadingMore} onClick={live.loadMore}>Load more</Button>}
   </Screen>
@@ -396,11 +404,11 @@ export function LiveArchive() {
   const pending = params.get('mine') === '1' ? treasures.filter(t =>
     ['pending', 'rejected'].includes(live.claimStatuses[t.id] ?? '')) : []
   return <Archive hasPending={pending.length > 0} extra={pending.map(t => <article className="archive-entry" key={t.id}>
-    <ArtworkRow treasure={t} /><p>{live.claimStatuses[t.id] === 'pending' ? 'Awaiting creator confirmation' : 'Claim rejected'}</p>
+    <ArtworkRow treasure={t} /><p>{live.claimStatuses[t.id] === 'pending' ? 'Discovery awaiting confirmation' : 'Claim rejected'}</p>
   </article>)} more={live.hasMore && <Button variant="secondary" disabled={live.loadingMore} onClick={live.loadMore}>Load more</Button>} />
 }
 
-function PendingClaims({ id }: { id: string }) {
+function PendingClaims({ id, pending }: { id: string; pending: boolean }) {
   const live = useLive(), [open, setOpen] = useState(false), [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const claims = useQuery({ queryKey: ['live', live.session?.user.id, 'pending', id], queryFn: () => live.backend.discovery.pending(id), enabled: open })
   async function confirm(claim: string, accept: boolean) {
@@ -408,7 +416,8 @@ function PendingClaims({ id }: { id: string }) {
     setBusy(true)
     try { await live.backend.discovery.confirm(claim, accept); await live.refresh() } catch { setError('Review failed.') } finally { setBusy(false) }
   }
-  return <><Button variant="ghost" onClick={() => setOpen(!open)} aria-expanded={open}>Review pending claims</Button>
+  return <>{pending && <p role="status">A discovery needs your confirmation. Review the claim below.</p>}
+    <Button variant={pending ? 'secondary' : 'ghost'} onClick={() => setOpen(!open)} aria-expanded={open}>Review pending claims</Button>
     {open && <>{claims.isPending && <p role="status">Loading claims…</p>}{claims.error && <ErrorMessage>Unable to load claims.</ErrorMessage>}
       {claims.data?.map(c => <div className="outlined" key={c.id}><p>Claim · {new Date(c.created_at).toLocaleDateString()}</p>
         {c.proof_id && <ProofImage id={c.proof_id} />}

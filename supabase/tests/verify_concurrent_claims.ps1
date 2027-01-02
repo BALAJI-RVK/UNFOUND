@@ -110,7 +110,12 @@ commit;
     $jobs | Wait-Job | Out-Null
     foreach ($job in $jobs) {
         $result = Receive-Job $job
-        if ($job.State -ne 'Completed' -or $result.ExitCode -ne 0) { throw 'A concurrent claim check failed.' }
+        if ($job.State -ne 'Completed' -or $result.ExitCode -ne 0) {
+            $safe = [string]$result.Output
+            $safe = $safe -replace '[0-9a-fA-F]{32,}', '[redacted]' -replace '[0-9a-fA-F]{8}-[0-9a-fA-F-]{27,}', '[redacted]' -replace '[^\s"\x27]+@[^\s"\x27]+', '[redacted]'
+            Write-Output ($safe.Substring(0, [Math]::Min(1200, $safe.Length)))
+            throw 'A concurrent claim check failed.'
+        }
     }
     $check = Join-Path $folder 'check.sql'
     [IO.File]::WriteAllText($check, "select (select count(*) from public.claims where treasure_id='$treasure' and status='confirmed') = 1 and exists(select 1 from public.treasures where id='$treasure' and state='claimed') as passed;")

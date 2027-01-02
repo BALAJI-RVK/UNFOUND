@@ -121,6 +121,7 @@ function ConnectedProvider({ backend, children }: {
   const explore = useQuery({
     queryKey: key('explore', campusId), enabled: campusData,
     queryFn: async () => parseCards(await backend.treasures.list(campusId!)),
+    refetchInterval: pathname.startsWith('/explore') ? 15_000 : false,
   })
   const scope = pathname === '/archive' ? (new URLSearchParams(search).get('mine') === '1' ? 'mine' : 'all')
     : pathname === '/my-treasures' ? 'owned' : null
@@ -129,6 +130,7 @@ function ConnectedProvider({ backend, children }: {
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => parseCards(await backend.treasures.page(campusId!, scope!, pageParam)),
     getNextPageParam: (last, pages) => last.length === 50 ? pages.length * 50 : undefined,
+    refetchInterval: scope ? 15_000 : false,
   })
   const rawId = pathname.match(/^\/(?:treasures|claim)\/([^/]+)$/)?.[1] ??
     (pathname.startsWith('/hide') ? new URLSearchParams(search).get('edit') : null) ??
@@ -136,6 +138,7 @@ function ConnectedProvider({ backend, children }: {
   const detailId = rawId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawId) ? rawId : null
   const detail = useQuery({
     queryKey: key('detail', campusId, detailId), enabled: campusData && !!detailId,
+    refetchInterval: detailId ? 15_000 : false,
     queryFn: async () => {
       const result = await backend.treasures.campusDetail(campusId!, detailId!)
       return result ? parseCards([result])[0] : null

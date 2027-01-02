@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
 import { once } from 'node:events'
+import { mkdir } from 'node:fs/promises'
 
 const project = 'zlscqmpfmkfrfjwqifsb'
 const home = '10000000-0000-4000-8000-000000000002'
@@ -58,12 +59,12 @@ async function mockAccount(context, user, state) {
       claimed_by_me: user === student && state.claimed }
     let json = []
     if (path.endsWith('/profiles')) json = [{ user_id: user, display_name: user === admin ? 'Test Admin' : 'Test Student', avatar_asset_id: null }]
-    else if (path.endsWith('/memberships')) json = [home, ...(state.allowed[user] ? [lab] : [])]
+    else if (path.endsWith('/memberships')) json = (state.explorerOnly && user === student ? [lab] : [home, ...(state.allowed[user] ? [lab] : [])])
       .map(campus_id => ({ user_id: user, campus_id, status: 'verified', expires_at: null }))
-    else if (action === 'available_campuses') json = [home, ...(state.allowed[user] ? [lab] : [])]
+    else if (action === 'available_campuses') json = (state.explorerOnly && user === student ? [lab] : [home, ...(state.allowed[user] ? [lab] : [])])
       .map(id => ({ id, name: id === lab ? 'Owner test lab' : 'Campus', university_name: 'Fictional' }))
     else if (action === 'campus_access') json = { member: true, admin: user === admin,
-      can_publish: body.p_campus === lab, status: 'verified' }
+      can_publish: body.p_campus === lab && !(state.explorerOnly && user === student), status: 'verified' }
     else if (action === 'enter_owner_lab') { state.allowed[admin] = true; json = lab }
     else if (action === 'set_owner_lab_participant') { state.allowed[student] = body.p_enabled; json = null }
     else if (action === 'owner_lab_inventory') json = card ? [{ id: treasure, title: card.title, state: card.state }] : []
@@ -95,13 +96,40 @@ async function mockAccount(context, user, state) {
         photo_id: image, creator_name: 'Test Admin', clues: body.p_data.clues }
       json = { id: treasure, discovery_code: code }
     } else if (action === 'claim_treasure') {
-      state.claimed = true; state.card.state = 'claimed'
-      json = { ok: true, claim_id: treasure, status: 'confirmed' }
+      state.lastCode = body.p_code
+      if (body.p_code !== code.toUpperCase() || state.claimed) json = { ok: false, error: 'claim_unavailable' }
+      else {
+        state.claimed = true; state.card.state = 'claimed'
+        json = { ok: true, claim_id: treasure, status: 'confirmed' }
+      }
     } else if (path.endsWith('/image-service/upload')) json = { id: image, width: 400, height: 300, bytes: 1000 }
+    else if (path.endsWith('/access-gateway/issue-lab')) {
+      state.invitedEmail = request.postDataJSON().email
+      json = { id: treasure, token: 'a'.repeat(64), expires_at: '2099-01-01T00:00:00Z' }
+    }
     else if (path.endsWith('/image-service/access')) json = { url: '/artworks/placeholder.svg', expiresIn: 60 }
     await route.fulfill({ status: 200, headers, json })
   })
 }
+
+test('administrator creates a private lab invitation and explorer cannot publish', async ({ browser }) => {
+  const state = { allowed: { [student]: true }, card: null, claimed: false, explorerOnly: true }
+  const creator = await browser.newContext(), explorer = await browser.newContext()
+  try {
+    await mockAccount(creator, admin, state); await mockAccount(explorer, student, state)
+    const a = await creator.newPage(), b = await explorer.newPage()
+    await a.goto('http://127.0.0.1:4194/profile', { waitUntil: 'domcontentloaded' })
+    await a.getByLabel('New test account email').fill('explorer@example.invalid')
+    await a.getByRole('button', { name: 'Create test invitation' }).click()
+    await expect(a.getByLabel('Private activation link')).toHaveValue(/\/auth\/activate#token=a{64}$/)
+    expect(state.invitedEmail).toBe('explorer@example.invalid')
+    await b.goto('http://127.0.0.1:4194/explore', { waitUntil: 'domcontentloaded' })
+    await expect(b.getByText('Owner test lab · Isolated test environment')).toBeVisible()
+    await expect(b.getByRole('link', { name: 'Hide', exact: true })).toHaveCount(0)
+    await b.goto('http://127.0.0.1:4194/hide', { waitUntil: 'domcontentloaded' })
+    await expect(b.getByText('This test account has explorer access only.')).toBeVisible()
+  } finally { await creator.close(); await explorer.close() }
+})
 
 for (const width of [390, 1440]) {
   test(`owner lab publication and second-account claim at ${width}px`, async ({ browser }) => {
@@ -112,8 +140,8 @@ for (const width of [390, 1440]) {
     try {
       await mockAccount(creator, admin, state); await mockAccount(finder, student, state)
       const page = await creator.newPage(), other = await finder.newPage()
-      page.setDefaultTimeout(20000); other.setDefaultTimeout(20000)
-      await page.goto('http://127.0.0.1:4194/profile')
+      page.setDefaultTimeout(45000); other.setDefaultTimeout(45000)
+      await page.goto('http://127.0.0.1:4194/profile', { waitUntil: 'domcontentloaded' })
       await page.getByLabel('Verified participant email').fill('student@example.invalid')
       await page.getByRole('button', { name: 'Authorize participant' }).click()
       await page.getByRole('button', { name: 'Confirm', exact: true }).click()
@@ -144,18 +172,31 @@ for (const width of [390, 1440]) {
       await page.getByRole('checkbox').check()
       await page.getByRole('button', { name: 'Publish Treasure' }).click()
       await expect(page.getByText('Treasure published.')).toBeVisible()
-      await expect(page.getByText(code)).toBeVisible()
+      await expect(page.locator('.code-note')).toHaveText(code.match(/.{1,8}/g).join(' '))
+      await expect(page.getByRole('button', { name: 'Copy Code' })).toBeVisible()
+      await expect(page.getByRole('link', { name: 'View Treasure' })).toBeVisible()
+      if (process.env.UNFOUND_CAPTURE_6E && width === 390) {
+        await mkdir('docs/screenshots/phase6e', { recursive: true })
+        await page.screenshot({ path: 'docs/screenshots/phase6e/publication.png', fullPage: true })
+      }
       await creator.close()
-      await other.goto('http://127.0.0.1:4194/profile')
+      await other.goto('http://127.0.0.1:4194/profile', { waitUntil: 'domcontentloaded' })
       await other.getByRole('button', { name: 'Open test lab' }).click()
       await other.getByRole('link', { name: 'List', exact: true }).click()
       await other.getByRole('heading', { name: 'Fictional lab letter' }).click()
       await expect(other).toHaveURL(/\/treasures\//, { timeout: 20000 })
       await expect(other.getByRole('link', { name: 'I found it' })).toBeVisible({ timeout: 20000 })
       await other.getByRole('link', { name: 'I found it' }).click()
-      await other.getByLabel('Discovery code').fill(code)
+      if (process.env.UNFOUND_CAPTURE_6E && width === 390) {
+        await other.screenshot({ path: 'docs/screenshots/phase6e/claim.png', fullPage: true })
+      }
+      await other.getByLabel('Discovery code').fill('0'.repeat(32))
+      await other.getByRole('button', { name: 'Verify & claim' }).click()
+      await expect(other.getByRole('alert')).toBeVisible()
+      await other.getByLabel('Discovery code').fill(code.match(/.{1,8}/g).join(' - ').toLowerCase())
       await other.getByRole('button', { name: 'Verify & claim' }).click()
       await expect(other.getByText('Discovered and archived.')).toBeVisible()
+      expect(state.lastCode).toBe(code.toUpperCase())
       await other.getByRole('link', { name: 'View in Archive' }).click()
       await expect(other.getByText('Fictional lab letter')).toBeVisible()
       expect(state.claimed).toBe(true)

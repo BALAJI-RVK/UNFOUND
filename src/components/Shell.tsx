@@ -10,7 +10,8 @@ const links = [
 ]
 export function Shell({ guest = false }: { guest?: boolean }) {
   const { pathname } = useLocation()
-  const { account, treasures, now, mode, campusName, ownerLab } = useDemo()
+  const { account, treasures, now, mode, campusName, ownerLab, canPublish } = useDemo()
+  const visibleLinks = ownerLab && !canPublish ? links.filter(link => link.to !== '/hide') : links
   if (!account && !['/auth', '/auth/callback', '/auth/activate', '/membership'].includes(pathname)) return <Navigate to="/auth" replace />
   const chrome = ['/explore', '/explore/list', '/archive', '/profile'].includes(pathname)
   return <div className="app-shell">
@@ -18,17 +19,17 @@ export function Shell({ guest = false }: { guest?: boolean }) {
     {chrome && <header className="topbar">
       <Link to="/explore" className="wordmark">UNFOUND</Link>
       <nav className="desktop-nav" aria-label="Main navigation">
-        {links.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+        {visibleLinks.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
           <Icon size={18} />{label}
         </NavLink>)}
       </nav>
       <span className="header-campus">{guest ? 'Guest session' : campusName} {mode === 'demo' && <span>· Provisional</span>}</span>
-      <Link className="desktop-hide button button-primary" to="/hide"><Plus size={18} /> Hide</Link>
+      {!(ownerLab && !canPublish) && <Link className="desktop-hide button button-primary" to="/hide"><Plus size={18} /> Hide</Link>}
       <span className="mobile-count">{pathname.startsWith('/explore') ? `${treasures.filter(t => t.status === 'Active' && !t.hidden && t.expires > now).length} active treasures` : pathname === '/profile' ? campusName : `${treasures.filter(t => t.status === 'Claimed' && !t.hidden).length} documented`}</span>
     </header>}
     <div className="shell-content"><Outlet /></div>
     {chrome && <nav className="mobile-nav" aria-label="Main navigation">
-      {links.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+      {visibleLinks.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
         <Icon size={20} /><span>{label}</span>
       </NavLink>)}
     </nav>}

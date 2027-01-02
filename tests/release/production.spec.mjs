@@ -10,6 +10,7 @@ const card = { id, title: 'Fictional field letter', description: 'A fictional le
 
 test('production guest journey, responsive map and failed transactions under CSP', async ({ page, context }) => {
   const violations = [], calls = []
+  let claimed = false
   await page.exposeFunction('recordViolation', value => violations.push(value))
   await page.addInitScript(() => document.addEventListener('securitypolicyviolation', e =>
     window.recordViolation({ directive: e.violatedDirective, blocked: e.blockedURI, source: e.sourceFile })))
@@ -24,8 +25,12 @@ test('production guest journey, responsive map and failed transactions under CSP
     if (action === 'open') await route.fulfill({ headers, json: { eligibility: 'inside', token: 'fictional', expires_at: new Date(Date.now()+900000).toISOString() } })
     else if (action === 'list') await route.fulfill({ headers, json: { cards: [card] } })
     else if (action === 'report') await route.fulfill({ headers, json: { ok: true } })
+    else if (action === 'history') await route.fulfill({ headers, json: {
+      history: claimed ? [{ id, title: card.title, status: 'confirmed' }] : [],
+    } })
     else if (action === 'claim') {
       const code = route.request().postDataJSON().code
+      if (code === '2'.repeat(32)) claimed = true
       await route.fulfill({ headers, status: code === '2'.repeat(32) ? 200 : code === '1'.repeat(32) ? 503 : 403,
         json: code === '2'.repeat(32) ? { ok: true, status: 'confirmed' } : { error: 'claim_unavailable' } })
     } else await route.fulfill({ headers, status: 503, json: { error: 'unavailable' } })

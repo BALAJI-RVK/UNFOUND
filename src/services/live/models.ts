@@ -15,6 +15,7 @@ const cardSchema = z.object({
   creator_name: z.string().nullable(), is_owner: z.boolean(), clues: z.array(z.string()).nullable(),
   claimed_by_me: z.boolean().optional(), hidden: z.boolean().optional(),
   my_claim_status: z.enum(['pending', 'confirmed', 'rejected']).nullable().optional(),
+  requires_confirmation: z.boolean().optional(), has_pending_claim: z.boolean().optional(),
 })
 export type Card = z.infer<typeof cardSchema>
 export const accessSchema = z.object({
@@ -37,6 +38,7 @@ export function cardToTreasure(card: Card, user: string, names: LocationNames, i
     creatorName: card.creator_name ?? 'Anonymous', anonymous: !card.creator_name,
     image: image || '/artworks/placeholder.svg', code: '', hidden: card.hidden,
     status: ({ active: 'Active', claimed: 'Claimed', missing: 'Missing', expired: 'Expired' } as const)[card.state],
+    pendingDiscovery: card.has_pending_claim, requiresConfirmation: card.requires_confirmation, claimStatus: card.my_claim_status,
     expires: Date.parse(card.expires_at),
     place: {
       mode: card.placement_type, center: [card.zone_lon ?? 0, card.zone_lat ?? 0],

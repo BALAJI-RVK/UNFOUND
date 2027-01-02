@@ -203,7 +203,7 @@ input[type=checkbox], input[type=range] { accent-color: var(--accent); }
 .photo-picker input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .photo-picker:focus-within { outline: 2px solid var(--gps); outline-offset: 2px; }
 .error-message { color: #9e2d1b; font-size: 14px; }
-.code-note { font: 600 22px/28px "Space Grotesk", sans-serif; margin: 8px 0; }
+.code-note { font: 600 22px/28px "Space Grotesk", sans-serif; margin: 8px 0; overflow-wrap: anywhere; }
 .location-map { height: 300px; display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .location-map .map-canvas { cursor: crosshair; }
 .sort-control { display: flex; gap: 4px; align-items: center; border: 1px solid var(--line); border-radius: 6px; padding: 0 8px; min-height: 44px; }

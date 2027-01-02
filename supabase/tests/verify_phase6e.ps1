@@ -1,0 +1,19 @@
+<# Run only against the approved development project. Keys remain in process memory. #>
+$ErrorActionPreference = 'Stop'
+$project = 'zlscqmpfmkfrfjwqifsb'
+if ((Get-Content -LiteralPath 'supabase/.temp/project-ref' -Raw).Trim() -ne $project) { throw 'Project mismatch.' }
+try {
+  $output = & node node_modules/supabase/dist/supabase.js projects api-keys "--remote=$project" --reveal --output-format json 2>&1
+  if ($LASTEXITCODE -ne 0) { throw 'Key retrieval failed.' }
+  $line = $output | ForEach-Object { $_.ToString() } | Where-Object { $_.TrimStart().StartsWith('{') } | Select-Object -Last 1
+  $keys = ($line | ConvertFrom-Json).keys
+  $env:UNFOUND_TEST_PUBLISHABLE = ($keys | Where-Object type -eq 'publishable' | Select-Object -First 1).api_key
+  $env:UNFOUND_TEST_SECRET = ($keys | Where-Object type -eq 'secret' | Select-Object -First 1).api_key
+  if (-not $env:UNFOUND_TEST_PUBLISHABLE -or -not $env:UNFOUND_TEST_SECRET.StartsWith('sb_secret_')) { throw 'Keys unavailable.' }
+  & node supabase/tests/phase6e-hosted.mjs
+  $code = $LASTEXITCODE
+} finally {
+  Remove-Item Env:UNFOUND_TEST_PUBLISHABLE,Env:UNFOUND_TEST_SECRET -ErrorAction SilentlyContinue
+  $output = $null; $keys = $null; $line = $null
+}
+exit $code

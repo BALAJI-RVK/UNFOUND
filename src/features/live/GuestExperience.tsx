@@ -4,7 +4,7 @@ import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from '../../lib/validation.ts'
 import { Shell } from '../../components/Shell'
 import { ActionLink, ErrorMessage, Screen } from '../../components/Screen'
-import { Button, Field } from '../../components/ui'
+import { Button } from '../../components/ui'
 import { ViewProvider, useDemo } from '../../demo/context'
 import type { TreasureService } from '../../demo/store'
 import { Explore } from '../explore/Explore'
@@ -15,15 +15,15 @@ import { useGeolocation, type LocationFix } from '../../geo/location'
 import { distance } from '../../geo/geometry'
 import { InstallControl } from '../../pwa/PwaStatus'
 import { LocationSettings } from '../../components/LocationSettings'
+import { DiscoveryCodeInput } from '../discovery/DiscoveryCode'
+import { normalizeDiscoveryCode, validDiscoveryCode } from '../discovery/code'
 
 const campus = import.meta.env.VITE_UNFOUND_CAMPUS_ID || '10000000-0000-4000-8000-000000000002'
 const unavailable = () => { throw new Error('This action requires a creator account.') }
 const disabled: TreasureService = { getSnapshot: unavailable, subscribe: unavailable, signIn: unavailable, signOut: unavailable,
   publish: unavailable, update: unavailable, setStatus: unavailable, claim: unavailable, report: unavailable,
   moderate: unavailable, setCredit: unavailable, reset: unavailable }
-type Discovery = { id: string; title: string; status: 'pending' | 'confirmed' }
-type GuestContext = { session: GuestSession; refresh: () => Promise<void>; discoveries: Discovery[];
-  record: (d: Discovery) => void; renew: () => Promise<void>; close: () => Promise<void> }
+type GuestContext = { session: GuestSession; refresh: () => Promise<void>; renew: () => Promise<void>; close: () => Promise<void> }
 const Context = createContext<GuestContext | null>(null)
 function useGuest() {
   const value = useContext(Context)
@@ -37,7 +37,6 @@ export function GuestExperience() {
   const query = useQueryClient()
   const [session, setSession] = useState<GuestSession | null>(null)
   const [now, setNow] = useState(Date.now)
-  const [discoveries, setDiscoveries] = useState<Discovery[]>([])
   const [busy, setBusy] = useState(false), [message, setMessage] = useState('')
   const location = useGeolocation()
   const lastAttempt = useRef<LocationFix | null>(null)
@@ -112,7 +111,7 @@ export function GuestExperience() {
       try { await guestRequest(session, 'close') } catch { /* Local removal still ends this session. */ }
       query.removeQueries({ queryKey: ['guest', session.cacheId] })
     }
-    setSession(null); setDiscoveries([]); setMessage('')
+    setSession(null); setMessage('')
   }
   useEffect(() => {
     if (!session) return
@@ -126,7 +125,7 @@ export function GuestExperience() {
     queryFn: async () => {
       const data = z.object({ cards: z.array(z.unknown()) }).parse(await guestRequest(session!, 'list'))
       return parseCards(data.cards)
-    }, staleTime: 20_000 })
+    }, staleTime: 15_000, refetchInterval: 15_000 })
   const ids = cards.data ?? []
   const images = useQueries({ queries: ids.filter(c => c.photo_id).map(c => ({
     queryKey: ['guest', session?.cacheId, 'image', c.id], enabled: !!session, retry: false, staleTime: 40_000, refetchInterval: 45_000,
@@ -172,14 +171,15 @@ export function GuestExperience() {
       <section className="settings-group"><h2>Preferences</h2><LocationSettings /><InstallControl /></section>
       {session && <Button variant="secondary" onClick={() => void close()}>End guest session</Button>}
       <ErrorMessage>{message}</ErrorMessage><Link className="row-link" to="/auth">Creator sign in</Link></main>} />
-    <Route path="archive" element={guarded(<GuestArchive discoveries={discoveries} />)} />
+    <Route path="archive" element={guarded(<GuestArchive />)} />
     <Route path="*" element={<Navigate to="/explore" replace />} />
   </Route></Routes>
   return <ViewProvider value={{ account: { id: 'guest', name: 'Guest', handle: '', role: 'student' },
     treasures, claims: [], reports: [], credit: true, service: disabled, now, mode: 'live',
     campusName: 'Campus', canPublish: false, guest: true, proximityChecked: !!session }}>
-    {session ? <Context.Provider value={{ session, refresh: async () => { await cards.refetch() }, discoveries,
-      record: d => setDiscoveries(old => [d, ...old.filter(x => x.id !== d.id)]), renew, close }}>{content}</Context.Provider> : content}
+    {session ? <Context.Provider value={{ session, refresh: async () => {
+      await cards.refetch(); await query.invalidateQueries({ queryKey: ['guest', session.cacheId, 'history'] })
+    }, renew, close }}>{content}</Context.Provider> : content}
   </ViewProvider>
 }
 
@@ -190,12 +190,12 @@ function GuestClaim() {
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!id || !t || busy) return
-    if (!/^[0-9a-f]{32}$/i.test(code.trim())) { setError('Enter the 32-character discovery code.'); return }
+    if (!validDiscoveryCode(code)) { setError('Enter the 32-character code from the treasure. Spaces and hyphens are allowed.'); return }
     setBusy(true); setError('')
     try {
       const result = z.object({ ok: z.literal(true), status: z.enum(['pending', 'confirmed']) }).parse(
-        await guestRequest(guest.session, 'claim', { id, code: code.trim() }))
-      guest.record({ id, title: t.title, status: result.status }); setCode('')
+        await guestRequest(guest.session, 'claim', { id, code: normalizeDiscoveryCode(code) }))
+      setCode('')
       navigate('/discovery/success', { state: { status: result.status } }); await guest.refresh()
     } catch (e) { setError(errorText(e)) } finally { setBusy(false) }
   }
@@ -203,7 +203,8 @@ function GuestClaim() {
   return <Screen title="Claim treasure" back={'/treasures/' + id} action={<Button type="submit" form="guest-claim" disabled={busy}>
     {busy ? 'Verifying…' : 'Verify & claim'}</Button>}>
     <ArtworkRow treasure={t} /><form id="guest-claim" className="form-stack" onSubmit={submit}>
-      <Field label="Discovery code" type="password" autoComplete="off" value={code} onChange={e => setCode(e.target.value)} required />
+      <DiscoveryCodeInput value={code} onChange={setCode} />
+      {t.requiresConfirmation && <p className="muted">The creator will review your claim before it is confirmed.</p>}
       <ErrorMessage>{error}</ErrorMessage></form></Screen>
 }
 function GuestReport() {
@@ -229,8 +230,15 @@ function GuestSuccess() {
     <p role="status">{state?.status === 'pending' ? 'Your claim is awaiting creator confirmation.' : 'Your claim was confirmed.'}</p>
     <ActionLink to="/archive">View guest history</ActionLink><ActionLink to="/explore">Return to explore</ActionLink></Screen>
 }
-function GuestArchive({ discoveries }: { discoveries: Discovery[] }) {
-  return <Screen title="Guest history"><p className="muted">This history lasts for the current page session.</p>
-    {discoveries.length ? discoveries.map(d => <p key={d.id}><strong>{d.title}</strong> · {d.status}</p>)
-      : <p>No discoveries in this session.</p>}<ActionLink to="/explore">Return to explore</ActionLink></Screen>
+function GuestArchive() {
+  const guest = useGuest()
+  const history = useQuery({ queryKey: ['guest', guest.session.cacheId, 'history'], refetchInterval: 15_000,
+    queryFn: async () => z.object({ history: z.array(z.object({ id: z.string().uuid(), title: z.string(),
+      status: z.enum(['pending', 'confirmed', 'rejected']) })) }).parse(await guestRequest(guest.session, 'history')).history })
+  return <Screen title="Guest history"><p className="muted">History is available during this guest session.</p>
+    {history.isPending && <p role="status">Loading discoveries…</p>}
+    {history.error && <><ErrorMessage>Unable to load discoveries.</ErrorMessage><Button onClick={() => void history.refetch()}>Retry</Button></>}
+    {history.data?.map(d => <p key={d.id}><strong>{d.title}</strong> · {d.status === 'pending' ? 'Discovery awaiting confirmation' :
+      d.status === 'confirmed' ? 'Discovered' : 'Claim rejected'}</p>)}
+    {history.data?.length === 0 && <p>No discoveries in this session.</p>}<ActionLink to="/explore">Return to explore</ActionLink></Screen>
 }

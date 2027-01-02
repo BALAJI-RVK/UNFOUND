@@ -13,7 +13,8 @@ export type Place = { mode: 'outdoor' | 'indoor'; center: LngLat; radius: number
 export type Treasure = {
   id: string; title: string; category: Category; story: string; clues: string[]; difficulty: Difficulty
   creatorId: string; creatorName: string; anonymous: boolean; image: string; place: Place
-  status: Status; expires: number; code: string; hidden?: boolean
+  status: Status; expires: number; code: string; hidden?: boolean; pendingDiscovery?: boolean
+  requiresConfirmation?: boolean; claimStatus?: 'pending' | 'confirmed' | 'rejected' | null
 }
 export type Draft = Pick<Treasure, 'title' | 'category' | 'story' | 'clues' | 'difficulty' | 'anonymous' | 'image' | 'place' | 'expires'>
 export type Claim = { treasureId: string; finderId: string; date: number; proof: string }
@@ -116,7 +117,7 @@ export function createDemoService(): TreasureService {
       const a = account(), t = find(id)
       if (t.hidden || t.status !== 'Active' || t.expires <= Date.now() || state.claims.some(c => c.treasureId === id)) throw new Error('This treasure is no longer available.')
       if (t.creatorId === a.id) throw new Error('You cannot claim your own treasure.')
-      if (code.trim().toUpperCase() !== t.code) throw new Error('Code does not match this treasure.')
+      if (code.replace(/[\s-]/g, '').toUpperCase() !== t.code.replace(/[\s-]/g, '').toUpperCase()) throw new Error('Code does not match this treasure.')
       emit({ ...state, treasures: state.treasures.map(x => x.id === id ? { ...x, status: 'Claimed' } : x),
         claims: [{ treasureId: id, finderId: a.id, date: Date.now(), proof }, ...state.claims] })
     },
