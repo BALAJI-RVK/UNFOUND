@@ -8,13 +8,10 @@ function keyFromEnv(single: string, multiple: string, legacy: string) {
   return keys.default
 }
 const url = Deno.env.get('SUPABASE_URL') ?? ''
-const publicKey = keyFromEnv('SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_PUBLISHABLE_KEYS', 'SUPABASE_ANON_KEY')
 const secret = keyFromEnv('SUPABASE_SECRET_KEY', 'SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY')
 const options = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
 const service = createClient(url, secret, options)
 const origins = new Set(['http://localhost:5173', 'http://127.0.0.1:5173'])
-const callback = 'http://localhost:5173/auth/callback'
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 async function body(request: Request): Promise<Record<string, unknown>> {
   const declared = request.headers.get('content-length')
@@ -73,25 +70,5 @@ Deno.serve(async request => {
     if (data?.result !== 'received') return reply({ error: 'Invalid request' }, 400)
     return reply({ received: true }, 202)
   }
-  if (action !== 'invite') return reply({ error: 'Not found' }, 404)
-  const token = request.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1]
-  if (!token || typeof input.campus !== 'string' || !uuid.test(input.campus) || typeof input.id !== 'string' || !uuid.test(input.id)) {
-    return reply({ error: 'Authorization required' }, 401)
-  }
-  const identity = await service.auth.getUser(token)
-  if (identity.error || !identity.data.user) return reply({ error: 'Authorization required' }, 401)
-  const caller = createClient(url, publicKey, { ...options, global: { headers: { Authorization: `Bearer ${token}` } } })
-  const prepared = await caller.rpc('admin_prepare_invitation', { p_campus: input.campus, p_id: input.id })
-  if (prepared.error || !prepared.data) return reply({ error: 'Invitation unavailable. Check access or wait before retrying.' }, 409)
-  const job = prepared.data as { existing: boolean; email?: string; lease?: string }
-  if (job.existing) return reply({ delivery: 'existing_account' }, 200)
-  if (!job.email || !job.lease) return reply({ error: 'Invitation unavailable' }, 503)
-  let accepted = false
-  try {
-    const result = await service.auth.admin.inviteUserByEmail(job.email, { redirectTo: callback })
-    accepted = !result.error
-  } catch { /* The lease can be retried after the cooldown. */ }
-  const finished = await service.rpc('finish_invitation', { p_id: input.id, p_lease: job.lease, p_accepted: accepted })
-  if (finished.error) return reply({ error: 'Delivery status is unknown. Retry after the cooldown.' }, 503)
-  return reply({ delivery: accepted ? 'accepted' : 'failed' }, accepted ? 200 : 502)
+  return reply({ error: 'Not found' }, 404)
 })

@@ -116,7 +116,8 @@ export type Database = {
       claims: {
         Row: {
           created_at: string
-          finder_id: string
+          finder_id: string | null
+          guest_id: string | null
           id: string
           proof_id: string | null
           reviewed_at: string | null
@@ -126,7 +127,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
-          finder_id: string
+          finder_id?: string | null
+          guest_id?: string | null
           id?: string
           proof_id?: string | null
           reviewed_at?: string | null
@@ -135,7 +137,8 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          finder_id?: string
+          finder_id?: string | null
+          guest_id?: string | null
           id?: string
           proof_id?: string | null
           reviewed_at?: string | null
@@ -217,9 +220,10 @@ export type Database = {
         Row: {
           created_at: string
           details: string
+          guest_id: string | null
           id: string
           reason: string
-          reporter_id: string
+          reporter_id: string | null
           status: string
           treasure_id: string
         }
@@ -227,18 +231,20 @@ export type Database = {
         Insert: {
           created_at?: string
           details?: string
+          guest_id?: string | null
           id?: string
           reason: string
-          reporter_id: string
+          reporter_id?: string | null
           status?: string
           treasure_id: string
         }
         Update: {
           created_at?: string
           details?: string
+          guest_id?: string | null
           id?: string
           reason?: string
-          reporter_id?: string
+          reporter_id?: string | null
           status?: string
           treasure_id?: string
         }
@@ -399,6 +405,7 @@ export type Database = {
         Args: { p_id: string; p_user: string }
         Returns: boolean
       }
+      access_gateway_rate: { Args: { p_network: string }; Returns: boolean }
       admin_access_requests: {
         Args: { p_campus: string; p_offset?: number }
         Returns: Json
@@ -412,11 +419,25 @@ export type Database = {
         }
         Returns: string
       }
+      admin_issue_manual_invitation: {
+        Args: {
+          p_campus: string
+          p_hash: string
+          p_request: string
+          p_user: string
+        }
+        Returns: Json
+      }
+      admin_manual_invitations: { Args: { p_campus: string }; Returns: Json }
       admin_prepare_invitation: {
         Args: { p_campus: string; p_id: string }
         Returns: Json
       }
       admin_reject_access: {
+        Args: { p_campus: string; p_id: string }
+        Returns: undefined
+      }
+      admin_revoke_manual_invitation: {
         Args: { p_campus: string; p_id: string }
         Returns: undefined
       }
@@ -448,6 +469,10 @@ export type Database = {
           name: string
           university_name: string
         }[]
+      }
+      begin_manual_redemption: {
+        Args: { p_hash: string; p_network: string }
+        Returns: Json
       }
       campus_access: { Args: { p_campus: string }; Returns: Json }
       campus_collection: { Args: { p_campus: string }; Returns: Json[] }
@@ -503,6 +528,21 @@ export type Database = {
         Args: { p_accepted: boolean; p_id: string; p_lease: string }
         Returns: undefined
       }
+      finish_manual_redemption: {
+        Args: { p_id: string; p_success: boolean; p_user: string }
+        Returns: boolean
+      }
+      guest_operation: {
+        Args: {
+          p_action: string
+          p_data: Json
+          p_hash: string
+          p_network: string
+          p_nonce?: string
+        }
+        Returns: Json
+      }
+      guest_public_key: { Args: { p_hash: string }; Returns: Json }
       image_cleanup_candidates: { Args: { p_user?: string }; Returns: Json[] }
       membership_review_queue: { Args: { p_campus: string }; Returns: Json[] }
       moderate_report: {
@@ -512,6 +552,10 @@ export type Database = {
       moderation_queue: { Args: { p_campus: string }; Returns: Json[] }
       my_treasure_history: { Args: { p_campus: string }; Returns: Json[] }
       pending_claims: { Args: { p_treasure: string }; Returns: Json[] }
+      prune_guest_access: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       prune_onboarding: { Args: Record<PropertyKey, never>; Returns: undefined }
       publish_treasure: {
         Args: { p_campus: string; p_data: Json }
