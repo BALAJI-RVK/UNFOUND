@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { SlidersHorizontal, X, Search, ArrowUpDown } from 'lucide-react'
+import { SlidersHorizontal, X, Search, ArrowUpDown, ChevronDown, ChevronUp } from 'lucide-react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Button, Overlay } from '../../components/ui'
 import { useDemo } from '../../demo/context'
@@ -8,13 +8,13 @@ import { categories } from '../../demo/store'
 import { GeographicMap } from './GeographicMap'
 import { useGeolocation } from '../../geo/location'
 import { distance } from '../../geo/geometry'
-import { previewStyles } from '../../geo/map-styles'
 
 export function Explore({ list = false, accessNotice }: { list?: boolean; accessNotice?: ReactNode }) {
   const { treasures, now, mode, campusName, guest, proximityChecked } = useDemo()
   const [params, setParams] = useSearchParams()
   const [selectedId, select] = useState<string | null>(null)
   const [closed, setClosed] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
   const { fix } = useGeolocation()
   const meters = (center: [number, number]) => fix ? distance(fix.position, center) : Infinity
   const category = params.get('category') || 'All', query = params.get('q') || '', sort = params.get('sort') || 'nearest'
@@ -22,11 +22,16 @@ export function Explore({ list = false, accessNotice }: { list?: boolean; access
     const next = new URLSearchParams(params); if (value) next.set(key, value); else next.delete(key)
     setParams(next, { replace: true }); setClosed(false)
   }
-  const active = treasures.filter(t => !t.hidden && t.status === 'Active' && t.expires > now)
-  const visible = active.filter(t => (category === 'All' || t.category === category) &&
+  const visible = useMemo(() => treasures.filter(t => !t.hidden && t.status === 'Active' && t.expires > now)
+    .filter(t => (category === 'All' || t.category === category) &&
     (t.title + ' ' + t.category).toLowerCase().includes(query.toLowerCase()))
-    .sort((a, b) => sort === 'title' ? a.title.localeCompare(b.title) : meters(a.place.center) - meters(b.place.center))
-  const outdoor = visible.filter(t => t.place.mode === 'outdoor')
+    .sort((a, b) => sort === 'title' ? a.title.localeCompare(b.title) :
+      fix ? distance(fix.position, a.place.center) - distance(fix.position, b.place.center) : 0),
+  [treasures, now, category, query, sort, fix])
+  const outdoor = useMemo(() => visible.filter(t => t.place.mode === 'outdoor'), [visible])
+  const selectTreasure = useCallback((t: typeof treasures[number]) => {
+    select(t.id); setClosed(false); setCollapsed(false)
+  }, [])
   const selected = closed ? null : outdoor.find(t => t.id === selectedId) || outdoor.find(t => t.id === 'terracotta') || outdoor[0] || null
   const suffix = params.toString() ? '?' + params.toString() : ''
   return <main className="explore">
@@ -38,12 +43,6 @@ export function Explore({ list = false, accessNotice }: { list?: boolean; access
         <Dialog.Close asChild><Link className="button button-primary" to={'/explore/list' + suffix}>View results</Link></Dialog.Close>
       </Overlay>
       <div className="segmented"><Link className={!list ? 'chosen' : ''} to={'/explore' + suffix}>Map</Link><Link className={list ? 'chosen' : ''} to={'/explore/list' + suffix}>List</Link></div>
-      {import.meta.env.DEV && !list && <label className="map-preview">Map preview
-        <select value={params.get('mapStyle') ?? 'standard'} onChange={e => change('mapStyle', e.target.value === 'standard' ? '' : e.target.value)}>
-          <option value="standard">Current 2D</option>
-          {previewStyles.map(s => <option key={s} value={s}>{s === 'architectural' ? 'A · Architectural Campus' :
-            s === 'editorial' ? 'B · Editorial Cartography' : 'C · Subtle 2.5D'}</option>)}
-        </select></label>}
     </div>
     {accessNotice}
     {list ? <div className="list-view">
@@ -54,20 +53,26 @@ export function Explore({ list = false, accessNotice }: { list?: boolean; access
         <img src={t.image} alt="" /><div><span className="accent">{t.category}</span><h3>{t.title}</h3><small>{t.place.mode === 'outdoor' ? `${t.place.radius} m search radius · Outdoor` : `${t.place.building} · Floor ${t.place.floor}`}</small></div><small>{fix && t.place.mode === 'outdoor' ? `~${Math.round(Math.max(0, meters(t.place.center) - t.place.radius))} m to zone` : '—'}</small>
       </Link>)}{!visible.length && <p role="status">No matching treasures. Change your filters to try again.</p>}</div>
     </div> : <div className="map-layout">
-      <GeographicMap treasures={outdoor} selected={selected} onSelect={t => { select(t.id); setClosed(false) }} />
-      {selected && <aside className="discovery-panel">
+      <GeographicMap treasures={outdoor} selected={selected} onSelect={selectTreasure} />
+      {selected && <aside className="discovery-panel" data-collapsed={collapsed}>
         <div className="panel-head"><strong>Selected search zone</strong><small>{outdoor.length} zones nearby</small>
+          <button className="sheet-toggle" aria-label={collapsed ? 'Expand treasure preview' : 'Collapse treasure preview'}
+            aria-expanded={!collapsed} aria-controls="treasure-preview" onClick={() => setCollapsed(!collapsed)}>
+            {collapsed ? <ChevronUp size={20} /> : <ChevronDown size={20} />}</button>
           <button className="close-panel" aria-label="Close selected zone" onClick={() => setClosed(true)}><X size={20} /></button></div>
+        <div className="sheet-content" id="treasure-preview" inert={collapsed}>
+        <div className="sheet-inner">
         <div className="selected-card"><Link to={`/treasures/${selected.id}`} aria-label={`View ${selected.title}`}><img className="hero-art" src={selected.image} alt={selected.title} /></Link>
           <div className="card-meta"><span className="accent">{selected.category}</span><small>{fix ? `~${Math.round(Math.max(0, meters(selected.place.center) - selected.place.radius))} m to zone · ` : ''}{selected.place.radius} m radius</small></div>
           <h2><Link to={`/treasures/${selected.id}`}>{selected.title}</Link></h2><p>{selected.story}</p>
           <Link className="button button-primary detail-link" to={`/treasures/${selected.id}`}>Open treasure details</Link>
         </div>
         <div className="other-zones"><small>Other zones in view</small>
-          {outdoor.filter(t => t.id !== selected.id).map(t => <button className="zone-card" key={t.id} onClick={() => select(t.id)}>
+          {outdoor.filter(t => t.id !== selected.id).map(t => <button className="zone-card" key={t.id} onClick={() => selectTreasure(t)}>
             <img src={t.image} alt="" /><span><strong>{t.title}</strong><small>{t.category} · {t.place.radius} m radius</small></span>
           </button>)}
         </div>
+        </div></div>
       </aside>}
       {!selected && <div className="reopen">{outdoor.length ? <Button variant="secondary" onClick={() => setClosed(false)}>Show selected zone</Button> : <span className="outlined">No outdoor zones. <Link to={'/explore/list' + suffix}>View list</Link></span>}</div>}
       {visible.some(t => t.place.mode === 'indoor') && <Link className="indoor-link" to={'/explore/list' + suffix}>View indoor treasures in list</Link>}

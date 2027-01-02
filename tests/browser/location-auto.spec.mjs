@@ -26,13 +26,14 @@ test.afterAll(async () => {
 
 async function mockLocation(page, state) {
   await page.addInitScript(({ state }) => {
-    window.__watches = 0; window.__clears = 0
+    window.__watches = 0; window.__clears = 0; window.__precision = []
     Object.defineProperty(navigator, 'permissions', { value: { query: async () => ({
       state: state === 'denied' || state === 'prompt' ? state : 'granted',
     }) } })
     Object.defineProperty(navigator, 'geolocation', { value: {
-      watchPosition(success, error) {
+      watchPosition(success, error, options) {
         window.__watches++
+        window.__precision.push(options.enableHighAccuracy)
         window.__position = (lon, accuracy = 3, timestamp = Date.now()) =>
           success({ coords: { longitude: lon, latitude: 0, accuracy }, timestamp })
         if (state === 'denied') setTimeout(() => error({ code: 1 }), 0)
@@ -67,6 +68,16 @@ test('live location starts automatically and revokes access after a new outside 
   await page.evaluate(() => window.__position(0, 3, Date.now() + 122000))
   await expect(page.getByText('No matching treasures.')).toBeVisible({ timeout: 30000 })
   expect(await page.evaluate(() => window.__watches)).toBeGreaterThan(0)
+})
+
+test('high accuracy is bounded and the previous watch is cleared before switching', async ({ page }) => {
+  await page.clock.install()
+  await mockLocation(page, 'granted')
+  await page.goto('http://127.0.0.1:4189/explore/list')
+  await expect(page.getByText('No matching treasures.')).toBeVisible({ timeout: 30000 })
+  await page.clock.fastForward(31000)
+  await expect.poll(() => page.evaluate(() => window.__precision)).toEqual([true, false])
+  expect(await page.evaluate(() => window.__clears)).toBeGreaterThan(0)
 })
 
 test('live prompt requests location once', async ({ page }) => {

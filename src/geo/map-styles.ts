@@ -1,15 +1,12 @@
 import type { StyleSpecification } from 'maplibre-gl'
 
-export type MapStyle = 'standard' | 'architectural' | 'editorial' | 'relief'
-export const previewStyles = ['architectural', 'editorial', 'relief'] as const
+export type MapStyle = 'architectural' | 'editorial'
 export function previewStyle(value: string | null, development: boolean): MapStyle {
-  return development && previewStyles.some(s => s === value) ? value as MapStyle : 'standard'
+  return development && value === 'architectural' ? 'architectural' : 'editorial'
 }
 const palettes = {
-  standard: ['#efefe9','#dde6d5','#d5e3ee','#e3e3dc','#c8c9c1','#ffffff','#cbccc4','#34382f'],
   architectural: ['#f2eee4','#d7e1ca','#d3e0e5','#e4d9c6','#a39884','#fffaf0','#c6bca9','#39362f'],
   editorial: ['#f5f3eb','#dce4d4','#d2dfe8','#e6e3d9','#69695f','#fffdf5','#9a988d','#262923'],
-  relief: ['#f2eee4','#d7e1ca','#d3e0e5','#e4d9c6','#a39884','#fffaf0','#c6bca9','#39362f'],
 } as const
 export function mapStyle(style: MapStyle): StyleSpecification {
   const [ground, green, water, building, outline, road, edge, ink] = palettes[style]
@@ -45,24 +42,24 @@ export function mapStyle(style: MapStyle): StyleSpecification {
         paint: { 'circle-color': ink, 'circle-radius': 3 } },
       { id: 'verified-overlay-lines', type: 'line', source: 'overlay', filter: ['==', ['geometry-type'], 'LineString'],
         paint: { 'line-color': outline, 'line-width': 2 } },
-      ...(style === 'relief' ? [{
-        id: 'building-height', type: 'fill-extrusion' as const, source: 'osm',
-        filter: ['all', ['in', ['get', 'kind'], ['literal', ['building','building_part']]], ['has', 'height_m']],
-        paint: { 'fill-extrusion-color': ['case', ['==', ['get', 'height_source'], 'osm_height'], building, '#d3c5ad'],
-          'fill-extrusion-height': ['get', 'height_m'], 'fill-extrusion-opacity': 0.85 },
-      } satisfies NonNullable<StyleSpecification['layers']>[number]] : []),
       { id: 'place-labels', type: 'symbol', source: 'osm', minzoom: 15,
-        filter: ['all', ['has', 'name'], ['in', ['get', 'kind'], ['literal', ['building','landmark','green','sports','entrance']]]],
-        layout: { 'text-field': ['get', 'name'], 'text-font': ['Inter', 'sans-serif'],
+        filter: ['all', ['any', ['has', 'name'], ['has', 'ref']], ['in', ['get', 'kind'], ['literal', ['building','landmark','green','sports','entrance']]]],
+        layout: { 'text-field': ['coalesce', ['get', 'name'], ['get', 'ref']], 'text-font': ['Inter', 'sans-serif'],
           'text-size': ['interpolate', ['linear'], ['zoom'], 15, 10, 18, 13], 'text-max-width': 9,
+          'symbol-sort-key': ['case', ['==', ['get', 'kind'], 'landmark'], 0, ['==', ['get', 'kind'], 'building'], 1, 2],
           'text-padding': 5, 'text-optional': true },
+        paint: { 'text-color': ink, 'text-halo-color': ground, 'text-halo-width': 1.5 } },
+      { id: 'road-labels', type: 'symbol', source: 'osm', minzoom: 17.5,
+        filter: ['all', ['==', ['get', 'kind'], 'road'], ['has', 'name']],
+        layout: { 'symbol-placement': 'line', 'symbol-spacing': 250, 'text-field': ['get', 'name'],
+          'text-font': ['Inter', 'sans-serif'], 'text-size': 10, 'text-padding': 6 },
         paint: { 'text-color': ink, 'text-halo-color': ground, 'text-halo-width': 1.5 } },
       { id: 'overlay-labels', type: 'symbol', source: 'overlay', minzoom: 15, filter: ['has', 'name'],
         layout: { 'text-field': ['get', 'name'], 'text-font': ['Inter', 'sans-serif'], 'text-size': 12,
           'text-padding': 5, 'text-optional': true },
         paint: { 'text-color': ink, 'text-halo-color': ground, 'text-halo-width': 1.5 } },
-      { id: 'zone-fill', type: 'fill', source: 'zones', paint: { 'fill-color': '#bd4029', 'fill-opacity': 0.13 } },
-      { id: 'zone-line', type: 'line', source: 'zones', paint: { 'line-color': '#bd4029', 'line-width': ['case', ['get', 'selected'], 2.5, 1.5] } },
+      { id: 'zone-fill', type: 'fill', source: 'zones', paint: { 'fill-color': '#bd4029', 'fill-opacity': ['case', ['get', 'selected'], 0.13, 0.05] } },
+      { id: 'zone-line', type: 'line', source: 'zones', paint: { 'line-color': '#bd4029', 'line-opacity': ['case', ['get', 'selected'], 1, 0.55], 'line-width': ['case', ['get', 'selected'], 2.5, 1] } },
       { id: 'zone-halo', type: 'line', source: 'halo', paint: { 'line-color': '#bd4029', 'line-width': 1, 'line-opacity': 0.6, 'line-dasharray': [3, 3] } },
       { id: 'accuracy-fill', type: 'fill', source: 'accuracy', paint: { 'fill-color': '#286be0', 'fill-opacity': 0.15 } },
       { id: 'accuracy-line', type: 'line', source: 'accuracy', paint: { 'line-color': '#286be0', 'line-width': 1 } },

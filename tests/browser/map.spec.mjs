@@ -90,5 +90,9 @@ test('hide selects a geographic search area and publishes', async ({ page }) => 
   await page.getByRole('button', { name: 'Publish treasure' }).click()
   await expect(page.getByText('Treasure published.')).toBeVisible()
   await page.getByRole('link', { name: 'Return to explore' }).click()
-  await expect(page.getByRole('button', { name: 'Select Geographic test letter search zone' })).toBeVisible()
+  // Nearby zones may share a map marker at the current zoom level.
+  const published = page.getByRole('button', { name: /Geographic test letter/ })
+  await expect(published).toBeVisible()
+  await published.click()
+  await expect(page.getByRole('heading', { name: 'Geographic test letter' })).toBeVisible()
 })
