@@ -84,6 +84,25 @@ Deno.serve(async request => {
   if (authError || !identity.user) return reply({ error: 'Authentication required' }, 401)
   const user = identity.user.id
   const action = new URL(request.url).pathname.split('/').at(-1)
+  if (action === 'cleanup-lab') {
+    try {
+      const body = JSON.parse(new TextDecoder().decode(await boundedBody(request, 1024))) as { id?: string }
+      if (!body.id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.id)) {
+        return reply({ error: 'Invalid treasure identifier' }, 400)
+      }
+      const prepared = await userClient.rpc('prepare_owner_lab_cleanup', { p_treasure: body.id })
+      if (prepared.error || !Array.isArray(prepared.data)) return reply({ error: 'Cleanup unavailable' }, 403)
+      const objects = await admin.rpc('owner_lab_cleanup_objects', { p_ids: prepared.data })
+      if (objects.error) return reply({ removed: true, cleanupPending: true }, 200)
+      let pending = false
+      for (const asset of (objects.data ?? []) as Reservation[]) {
+        if (!buckets.includes(asset.bucket) || asset.bucket === 'avatars') { pending = true; continue }
+        const removed = await admin.storage.from(asset.bucket).remove([asset.key])
+        if (removed.error || (await admin.rpc('finish_image_cleanup', { p_id: asset.id })).error) pending = true
+      }
+      return reply({ removed: true, cleanupPending: pending }, 200)
+    } catch { return reply({ error: 'Cleanup unavailable' }, 503) }
+  }
   if (action === 'access') {
     try {
       const body = JSON.parse(new TextDecoder().decode(await boundedBody(request, 1024))) as { id?: string }
