@@ -1,7 +1,20 @@
 {
   "source": "https://overpass-api.de/api/interpreter",
-  "query": "[out:json][timeout:90];(way[building](16.437,80.617,16.447,80.632);way[highway](16.437,80.617,16.447,80.632);way[landuse](16.437,80.617,16.447,80.632);way[leisure](16.437,80.617,16.447,80.632);way[natural=water](16.437,80.617,16.447,80.632);way[waterway](16.437,80.617,16.447,80.632);way[amenity=university](16.437,80.617,16.447,80.632););out geom;",
-  "snapshot": "2027-01-01T15:38:39Z",
+  "query": "[out:json][timeout:90];(nwr[building](16.437,80.617,16.447,80.632);nwr[\"building:part\"](16.437,80.617,16.447,80.632);nwr[highway](16.437,80.617,16.447,80.632);nwr[landuse](16.437,80.617,16.447,80.632);nwr[leisure](16.437,80.617,16.447,80.632);nwr[natural=water](16.437,80.617,16.447,80.632);nwr[waterway](16.437,80.617,16.447,80.632);nwr[amenity](16.437,80.617,16.447,80.632);nwr[tourism](16.437,80.617,16.447,80.632);nwr[historic](16.437,80.617,16.447,80.632);nwr[entrance](16.437,80.617,16.447,80.632););out geom;",
+  "bbox": "16.437,80.617,16.447,80.632",
+  "snapshot": "2027-01-02T06:40:49Z",
   "license": "ODbL-1.0",
-  "attribution": "© OpenStreetMap contributors"
+  "attribution": "© OpenStreetMap contributors",
+  "elements": 239,
+  "counts": {
+    "building": 100,
+    "campus": 1,
+    "entrance": 1,
+    "green": 7,
+    "landmark": 18,
+    "road": 83,
+    "sports": 6,
+    "water": 1,
+    "waterway": 1
+  }
 }
