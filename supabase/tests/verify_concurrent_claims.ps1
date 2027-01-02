@@ -25,6 +25,7 @@ $cleanup = Join-Path $folder 'cleanup.sql'
 $jobs = @()
 
 function Invoke-UnfoundSql([string]$File, [switch]$ReadOnly) {
+    $ErrorActionPreference = 'Continue'
     $arguments = @('supabase','db','query',"--remote=$project",'--file',$File,'--output-format','json')
     if ($ReadOnly) { $arguments += '--read-only' } else { $arguments += '--yes' }
     $output = & npx.cmd @arguments 2>&1
@@ -35,10 +36,10 @@ function Invoke-UnfoundSql([string]$File, [switch]$ReadOnly) {
 try {
     [IO.File]::WriteAllText($setup, @"
 begin;
-insert into auth.users(id,raw_user_meta_data) values
- ('$owner',jsonb_build_object('unfound_test_run','$run')),
- ('$finderA',jsonb_build_object('unfound_test_run','$run')),
- ('$finderB',jsonb_build_object('unfound_test_run','$run'));
+insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values
+ ('$owner','$owner@example.invalid',now(),jsonb_build_object('unfound_test_run','$run')),
+ ('$finderA','$finderA@example.invalid',now(),jsonb_build_object('unfound_test_run','$run')),
+ ('$finderB','$finderB@example.invalid',now(),jsonb_build_object('unfound_test_run','$run'));
 insert into public.universities(id,name) values ('$university','$marker');
 insert into public.campuses(id,university_id,name) values ('$campus','$university','$marker');
 insert into public.memberships(user_id,campus_id,status,verified_at) values
@@ -91,6 +92,7 @@ commit;
     Invoke-UnfoundSql $setup | Out-Null
     $jobs += Start-Job -ScriptBlock {
         param($File,$Project)
+        $ErrorActionPreference = 'Continue'
         $output = & npx.cmd supabase db query "--remote=$Project" --file $File --output-format json --yes 2>&1
         [pscustomobject]@{ ExitCode=$LASTEXITCODE; Output=($output -join "`n") }
     } -ArgumentList $first,$project
@@ -101,6 +103,7 @@ commit;
     if (-not $locked) { throw 'The first claim did not acquire its test lock.' }
     $jobs += Start-Job -ScriptBlock {
         param($File,$Project)
+        $ErrorActionPreference = 'Continue'
         $output = & npx.cmd supabase db query "--remote=$Project" --file $File --output-format json --yes 2>&1
         [pscustomobject]@{ ExitCode=$LASTEXITCODE; Output=($output -join "`n") }
     } -ArgumentList $second,$project

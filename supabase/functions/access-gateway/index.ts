@@ -87,16 +87,19 @@ Deno.serve(async request => {
     const net = await network(request)
     const quota = await service.rpc('access_gateway_rate', { p_network: net })
     if (quota.error || !quota.data) return reply({ error: 'limited' }, 429)
-    if (action === 'issue') {
+    if (action === 'issue' || action === 'issue-lab') {
       const jwt = request.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1]
       if (!jwt) return reply({ error: 'denied' }, 401)
       const identity = await service.auth.getUser(jwt)
       if (identity.error || !identity.data.user || identity.data.user.is_anonymous) return reply({ error: 'denied' }, 401)
       const caller = createClient(url, publishable, { ...options, global: { headers: { Authorization: 'Bearer ' + jwt } } })
       const invitation = token()
-      const { data: issued, error } = await caller.rpc('admin_issue_manual_invitation', {
-        p_campus: data.campus, p_request: data.request ?? null, p_user: data.user ?? null, p_hash: await hash(invitation),
-      })
+      const digest = await hash(invitation)
+      const { data: issued, error } = action === 'issue-lab'
+        ? await caller.rpc('admin_issue_lab_invitation', { p_email: data.email, p_hash: digest })
+        : await caller.rpc('admin_issue_manual_invitation', {
+          p_campus: data.campus, p_request: data.request ?? null, p_user: data.user ?? null, p_hash: digest,
+        })
       if (error || !issued) return reply({ error: 'denied' }, 403)
       return reply({ ...issued, token: invitation }, 200)
     }
@@ -108,7 +111,7 @@ Deno.serve(async request => {
       const job = begun.data as { id: string; kind: string; email: string | null; user: string | null }
       let user: string | undefined
       try {
-        if (job.kind === 'creator' && job.email) {
+        if ((job.kind === 'creator' || job.kind === 'lab') && job.email) {
           const created = await service.auth.admin.createUser({
             email: job.email, password: data.password, email_confirm: true,
             app_metadata: { unfound_invitation_id: job.id },
@@ -123,7 +126,7 @@ Deno.serve(async request => {
       if (!user || finished.error || !finished.data) return reply({ error: 'redemption_failed' }, 409)
       return reply({ ok: true }, 200)
     }
-    if (!['open', 'list', 'detail', 'image', 'claim', 'report', 'close'].includes(action)) return reply({ error: 'denied' }, 404)
+    if (!['open', 'list', 'detail', 'image', 'claim', 'report', 'close', 'history'].includes(action)) return reply({ error: 'denied' }, 404)
     const guest = request.headers.get('x-unfound-guest')
     let nonce: string | null = null
     let key: unknown
