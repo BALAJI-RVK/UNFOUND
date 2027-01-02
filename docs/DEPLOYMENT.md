@@ -1,59 +1,74 @@
 # Controlled HTTPS beta deployment
 
-This is a preparation runbook. No Pages project, public deployment, paid resource or campus approval was created in Phase 5C. Obtain the owner approvals in [Release readiness](RELEASE_READINESS.md) before following the deployment steps.
+The approved beta is [https://unfound-beta.pages.dev](https://unfound-beta.pages.dev). It uses the existing Supabase development project `zlscqmpfmkfrfjwqifsb`. The campus boundary remains provisional and publishing remains disabled. See [Phase 6A verification](PHASE_6A_VERIFICATION.md) and the [field checklist](CAMPUS_FIELD_TESTING.md).
 
-## Build and environment
+## Cloudflare Pages
 
-Use the repository root, `npm ci`, `npm run build` and output directory `dist`. The `.nvmrc` pins Node 24.24.0 LTS. Set `NODE_VERSION=24.24.0` if the hosting environment does not read that file. Node 23 used in the initial local review is end-of-life. Set the following **public** build variables in the Pages production environment.
+Connect `BALAJI-RVK/UNFOUND` with `main` as the intended production branch. Use the React/Vite preset, repository root, `npm run build` and `dist`. The pinned Node version is in `.nvmrc`; set `NODE_VERSION=24.24.0` if needed. Set the following public build variables in the production environment.
 
 | Variable | Value |
 | --- | --- |
 | `VITE_APP_MODE` | `live` |
-| `VITE_SUPABASE_URL` | HTTPS URL of the owner-approved Supabase project |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | That project's publishable key or legacy anon key |
-| `VITE_UNFOUND_CAMPUS_ID` | Optional public campus UUID. Defaults to the provisional KL record |
+| `VITE_SUPABASE_URL` | `https://zlscqmpfmkfrfjwqifsb.supabase.co` |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | The project's publishable or legacy anon key |
 
-The client and CSP currently pin the designated development project. An alternative project requires an approved change to the client allowlist, CSP and database provisioning. Never put a secret/service-role key, database password or management token in a `VITE_` variable. Vite embeds these values in the browser build. `npm run check:release-secrets` checks tracked files and available build outputs for common privileged credential patterns. It cannot prove the absence of all secrets.
+The optional `VITE_UNFOUND_CAMPUS_ID` defaults to the provisional KL record. Never put service-role keys, management tokens or database passwords in Vite variables. Build variables are embedded in the browser. The app and CSP pin the approved project.
 
-`public/_headers` is copied to the build. It restricts scripts, connections, images and workers, denies framing and sets privacy headers. Inline styles are permitted for React and MapLibre positioning. The CSP permits the pinned Supabase origin and local assets. Verify the deployed response headers and browser console after any origin or asset change. The application and service worker require HTTPS outside localhost.
+Pages serves the SPA shell for deep links when no root `404.html` exists. `/sw.js` is served with no-cache and scoped to `/`. The worker precaches the canonical `/` response because Pages redirects `/index.html`. It caches public assets only, excludes API requests and offers updates for explicit activation. The response includes CSP, privacy headers and `X-Robots-Tag: noindex, nofollow, noarchive`. Noindex is a crawler request and provides no access control.
 
-Pages serves `index.html` for unmatched SPA routes when no root `404.html` exists. Check direct navigation and refresh for `/explore`, `/auth`, `/auth/activate` and `/treasures/<id>`. The service worker is rooted at `/sw.js`, scoped to `/`, and served with no-cache. It caches only the public allowlist and waits for user acceptance before activating updates. See [PWA and maintenance](PWA_AND_MAINTENANCE.md).
+Verify the GitHub Cloudflare Pages check for the pushed SHA and independently verify the canonical hostname. Pages builds emit the public commit ID at `/release.json` using `CF_PAGES_COMMIT_SHA`. Run `node scripts/verify-beta-public.mjs <full-commit-sha>` to check it alongside the browser tests. A successful preview check alone does not establish that the production alias has updated. Preview URLs are not authorized CORS origins and must not be used for beta authentication. Disable unnecessary preview deployments in Pages settings if desired.
 
-## Backend preparation after approval
+## Supabase configuration
 
-1. Confirm the target project, its migration history and its environment designation. Keep public and anonymous signup disabled. Keep the real campus boundary and placement policy unapproved.
-2. Set the Edge Function environment variable `UNFOUND_ALLOWED_ORIGINS` to the exact approved HTTPS origin, with no path, trailing slash or wildcard. A comma-separated list is supported. If unset, the source uses the existing localhost defaults. Configured values replace those defaults. Configure a separate approved staging origin only if needed.
-3. Deploy the reviewed source versions of the **existing** functions to the approved project after authorization. Preserve `verify_jwt=false` for `access-gateway` and `onboarding`, which perform their own authorization and accept registration-free requests. Preserve `verify_jwt=true` for `image-service`, which additionally verifies the user. The current hosted functions have not received the Phase 5C CORS change.
-4. Set the Supabase Auth Site URL to the approved HTTPS origin and allow only the exact `/auth/callback` URL if the legacy callback is needed. Manual activation uses `/auth/activate#token=…` and does not send email. Preserve disabled signup and anonymous sign-in. Verify the callback and invitation flows without exposing tokens.
+The scoped Auth configuration lives in `ops/supabase-beta/supabase/config.toml`. Site URL is the beta origin. The exact beta callback is `/auth/callback`; the two existing localhost callbacks on port 5173 remain permitted. Public and anonymous signup are disabled. Manual invitations and recovery use `/auth/activate#token=…` and do not send email. The fragment is a bearer credential. Share it privately and never place it in logs or issue trackers.
 
-Example operator commands below are **future actions requiring approval**. Confirm the target before running them. Replace the origin with the approved value.
+Review changes before pushing the scoped configuration:
 
 ```powershell
-$origin = Read-Host 'Approved HTTPS origin'
 $ref = 'zlscqmpfmkfrfjwqifsb'
-npx supabase secrets set "UNFOUND_ALLOWED_ORIGINS=$origin" --remote=$ref
-npx supabase functions deploy access-gateway --no-verify-jwt --use-api --remote=$ref
-npx supabase functions deploy onboarding --no-verify-jwt --use-api --remote=$ref
-npx supabase functions deploy image-service --use-api --remote=$ref
+npx supabase config diff --workdir ops/supabase-beta --remote=$ref
+# Only after owner approval of the displayed changes
+npx supabase config push --workdir ops/supabase-beta --remote=$ref --yes
+```
+
+The trusted Edge setting `UNFOUND_ALLOWED_ORIGINS` contains the exact beta origin and `http://localhost:5173`, `http://127.0.0.1:5173`, `http://localhost:5174`, `http://127.0.0.1:5174`. Configured values replace defaults. No wildcard or preview origins are allowed. CORS is a browser restriction and never replaces authorization.
+
+After approval, deploy only the named existing functions. Preserve JWT verification for `image-service`; `access-gateway` and `onboarding` perform their own authorization and accept unauthenticated requests.
+
+```powershell
+$ref = 'zlscqmpfmkfrfjwqifsb'
+npx supabase secrets set 'UNFOUND_ALLOWED_ORIGINS=https://unfound-beta.pages.dev,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174' --remote=$ref --yes
+npx supabase functions deploy access-gateway onboarding --no-verify-jwt --use-api --remote=$ref --yes
+npx supabase functions deploy image-service --use-api --remote=$ref --yes
 npx supabase functions list --remote=$ref
 ```
 
-Review `verify_jwt` in the function inventory and run the hosted security suite after the approved updates. Validate CORS in a browser from the exact approved origin, including preflights, and confirm an unrelated origin is rejected. An origin allowlist is a browser control and never replaces server authorization.
+Migration `20270102000300` isolates test campuses from other users' campus lists, prevents self-membership and requires test campuses to remain provisional with placement disabled. Trusted operators may provision fictional memberships for verification. The real KL record remains provisional. Do not approve its boundary or placement policy.
 
-## Git integration and verification
+## Verification
 
-After owner approval, connect `BALAJI-RVK/UNFOUND` in Cloudflare Pages Git integration, select `main`, and enter the build settings above. Connecting a repository can start a deployment, so do this only at the approved release gate. Disable automatic preview deployments or restrict them to explicitly approved branches and origins. Avoid automatic production deployment of unreviewed changes. Restrict beta access using the owner-approved method and test it before inviting anyone.
+```powershell
+npm run lint
+npm test
+npm run build
+npm run test:pwa
+node scripts/verify-beta-public.mjs
+./supabase/tests/verify_phase6a.ps1
+```
 
-Verify HTTPS, headers, deep links, map switching, location permission, guest denial outside the approved test boundary, creator sign-in and administrator controls. Use a separately approved fictional test campus for publishing and claims. Verify real campus publishing remains blocked. Check logs for error counts without collecting tokens, codes, precise locations or personal details. Run maintenance from a trusted operator environment.
+The hosted wrapper retrieves keys into the process without printing them. It creates and removes only random fictional identities and a provisional test campus. The legacy Phase 5A.3 suite is blocked on this project because it requires approved fictional geography. Run that full claim suite only after adapting it to an independently isolated test environment. Check hosted CORS for both allowed and rejected origins, and confirm migration history, signup restrictions and the real campus policy after changes.
+
+## Access and field gates
+
+The site is publicly reachable. Guest proximity is a spoofable signal and noindex is not access control. Before inviting a controlled audience, the owner should approve and configure an identity-based gate such as Cloudflare Access, including its mobile/PWA implications. No additional gate or paid resource has been configured. Complete [campus field testing](CAMPUS_FIELD_TESTING.md) and obtain institutional approval before any real publishing.
 
 ## Rollback
 
-Record the deployed commit, configuration and compatible backend function versions. In Pages, select a previous successful production deployment and roll back. Preview deployments are not rollback targets. Disable automatic deployment of the problematic commit while investigating. An installed PWA may retain its previous shell until the user accepts an update or reconnects. Verify both fresh and existing clients after rollback. Database migrations and Edge Function versions require their own reviewed recovery plan. Never reverse a migration or change Auth settings without reviewing data compatibility.
+Pause automatic deployments of the problematic revision and select a previous successful production deployment in Pages. Verify the canonical hostname, headers, deep links and a fresh and existing PWA client. Older shells can remain until users accept an update. Keep the exact-origin backend allowlist and disabled signup. If a previous frontend lacks noindex or security headers, keep the beta closed until a compatible rollback is available.
 
-## Official references
+Do not reverse an applied database migration. Use a reviewed forward migration for database fixes. Restore prior Edge versions only after checking compatibility and authorization. If the beta must be shut down, remove its origin from the allowlist and restrict hosting access; CORS alone cannot stop direct API clients.
 
-- [Cloudflare Pages Git integration](https://developers.cloudflare.com/pages/get-started/git-integration/)
-- [Build configuration](https://developers.cloudflare.com/pages/configuration/build-configuration/) and [SPA serving](https://developers.cloudflare.com/pages/configuration/serving-pages/)
-- [Pages headers](https://developers.cloudflare.com/pages/configuration/headers/) and [rollbacks](https://developers.cloudflare.com/pages/configuration/rollbacks/)
-- [Supabase redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls) and [production security checklist](https://supabase.com/docs/guides/security/production-checklist)
-- [Node.js release support](https://nodejs.org/en/about/previous-releases) and [Pages build image](https://developers.cloudflare.com/pages/configuration/build-image/)
+## References
+
+- [Cloudflare Pages build configuration](https://developers.cloudflare.com/pages/configuration/build-configuration/), [headers](https://developers.cloudflare.com/pages/configuration/headers/), [SPA serving](https://developers.cloudflare.com/pages/configuration/serving-pages/) and [rollbacks](https://developers.cloudflare.com/pages/configuration/rollbacks/)
+- [Supabase redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls) and [security checklist](https://supabase.com/docs/guides/security/production-checklist)
