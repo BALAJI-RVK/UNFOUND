@@ -78,8 +78,20 @@ try {
   const page = await context.newPage(), finder = await finderContext.newPage()
   page.setDefaultTimeout(45000); finder.setDefaultTimeout(45000)
   await login(page, emails[0], accounts[0].password)
+  stage = 'real campus access restriction'
+  await page.goto(origin + '/profile')
+  await page.getByText('Owner test lab · Isolated test environment').waitFor()
+  await page.getByRole('button', { name: 'Return to campus' }).click()
+  await page.getByRole('heading', { name: 'Verify campus membership' }).waitFor()
+  const blocked = await accounts[0].client.rpc('publish_treasure_once', {
+    p_campus: home, p_request: randomUUID(), p_data: { placement_type: 'indoor' },
+  })
+  assert.ok(blocked.error)
+  await page.locator('select').selectOption(lab)
+  await page.getByRole('button', { name: 'Select campus' }).click()
+  await page.goto(origin + '/hide')
+  await page.getByText('Publishing in the owner test lab').waitFor()
   stage = 'outdoor touch and preview'
-  await page.getByRole('link', { name: 'Hide', exact: true }).first().click()
   const outdoorTitle = 'Fictional outdoor ' + run.slice(0, 8), indoorTitle = 'Fictional indoor ' + run.slice(0, 8)
   await fillDraft(page, outdoorTitle)
   await page.getByLabel('Require creator confirmation of claims').check()
