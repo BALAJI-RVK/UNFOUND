@@ -18,40 +18,33 @@ const message = (err: unknown) => err instanceof Error ? err.message : 'The requ
 
 export function LiveAuth() {
   const { backend, session, member, authReady } = useLive(), navigate = useNavigate()
-  const [recover, setRecover] = useState(false), [email, setEmail] = useState(''), [password, setPassword] = useState('')
-  const [error, setError] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false)
+  const [email, setEmail] = useState(''), [password, setPassword] = useState('')
+  const [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const [request, setRequest] = useState(() => new URLSearchParams(window.location.search).get('request') === '1')
-  if (session && !recover) return authReady ? <Navigate to={member ? '/explore' : '/membership'} replace /> : <p role="status">Restoring session…</p>
+  if (session) return authReady ? <Navigate to={member ? '/explore' : '/membership'} replace /> : <p role="status">Restoring session…</p>
   if (request) return <main className="content-page auth-page"><div className="page-heading"><h1 className="wordmark">UNFOUND</h1></div>
-    <h1>Request campus access</h1><p className="muted">An administrator will review your details before an invitation is issued.</p>
+    <h1>Request creator access</h1><p className="muted">An administrator will verify your details and share an activation invitation.</p>
     <AccessForm label="Submit request" submit={async fields => { await onboarding.request(fields) }} />
     <Button variant="ghost" onClick={() => setRequest(false)}>Back to sign in</Button></main>
   async function submit(e: FormEvent) {
     e.preventDefault(); if (busy) return
-    setError(''); setNotice(''); setBusy(true)
+    setError(''); setBusy(true)
     try {
-      if (recover) {
-        if (!z.email().safeParse(email.trim()).success) throw new Error('Enter a valid email address.')
-        await backend.auth.recover(email.trim(), location.origin)
-        setNotice('If this account exists, a recovery link has been requested.')
-      } else {
-        if (!credentials.safeParse({ email: email.trim(), password }).success) throw new Error('Enter a valid email and password.')
-        await backend.auth.login(email.trim(), password)
-        setPassword(''); navigate('/explore', { replace: true })
-      }
-    } catch { setError(recover ? 'Recovery could not be requested. Try again.' : 'Sign in failed. Check your details and connection.') }
+      if (!credentials.safeParse({ email: email.trim(), password }).success) throw new Error('Enter a valid email and password.')
+      await backend.auth.login(email.trim(), password)
+      setPassword(''); navigate('/explore', { replace: true })
+    } catch { setError('Sign in failed. Check your details and connection.') }
     finally { setBusy(false) }
   }
   return <main className="content-page auth-page"><div className="page-heading"><h1 className="wordmark">UNFOUND</h1></div>
-    <h1>{recover ? 'Reset your password' : 'Sign in to UNFOUND'}</h1>
-    <p className="muted">{recover ? 'Request a password recovery link.' : 'Access is by invitation. Campus membership requires approval.'}</p>
+    <h1>Sign in to UNFOUND</h1>
+    <p className="muted">Creator access is by invitation. For recovery, contact your administrator.</p>
     <form className="form-stack" onSubmit={submit}>
       <Field label="Email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required />
-      {!recover && <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required />}
-      <ErrorMessage>{error}</ErrorMessage>{notice && <p role="status">{notice}</p>}
-      <Button type="submit" disabled={busy}>{busy ? 'Please wait…' : recover ? 'Request recovery link' : 'Sign in'}</Button>
-      <Button variant="ghost" onClick={() => { setRecover(!recover); setError(''); setNotice('') }}>{recover ? 'Back to sign in' : 'Forgot password?'}</Button>
-      {!recover && <Button variant="ghost" onClick={() => setRequest(true)}>Request access</Button>}
+      <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required />
+      <ErrorMessage>{error}</ErrorMessage>
+      <Button type="submit" disabled={busy}>{busy ? 'Please wait…' : 'Sign in'}</Button>
+      <Button variant="ghost" onClick={() => setRequest(true)}>Request creator access</Button>
     </form>
   </main>
 }
@@ -167,7 +160,7 @@ export function LiveModeration() {
   return <Screen title="Moderation" back="/profile"><div className="chips">
     <Button variant={tab === 'reports' ? 'primary' : 'secondary'} onClick={() => setTab('reports')}>Reports</Button>
     <Button variant={tab === 'onboarding' ? 'primary' : 'secondary'} onClick={() => setTab('onboarding')}>Student access</Button></div>
-    {tab === 'onboarding' && uid ? <LiveOnboarding campus={campus} user={uid} /> : <>
+    {tab === 'onboarding' && uid && live.session ? <LiveOnboarding campus={campus} user={uid} jwt={live.session.access_token} /> : <>
     <ErrorMessage>{error}</ErrorMessage>
     {reports.isPending && <p role="status">Loading review queue…</p>}
     {reports.error && <><ErrorMessage>Unable to load the queue.</ErrorMessage><Button variant="secondary" onClick={() => void reports.refetch()}>Retry</Button></>}

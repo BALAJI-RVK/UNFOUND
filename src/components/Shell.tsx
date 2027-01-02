@@ -8,10 +8,10 @@ const links = [
   { to: '/archive', label: 'Archive', icon: Archive },
   { to: '/profile', label: 'Profile', icon: UserRound },
 ]
-export function Shell() {
+export function Shell({ guest = false }: { guest?: boolean }) {
   const { pathname } = useLocation()
   const { account, treasures, now, mode, campusName } = useDemo()
-  if (!account && !['/auth', '/auth/callback', '/membership'].includes(pathname)) return <Navigate to="/auth" replace />
+  if (!account && !['/auth', '/auth/callback', '/auth/activate', '/membership'].includes(pathname)) return <Navigate to="/auth" replace />
   const chrome = ['/explore', '/explore/list', '/archive', '/profile'].includes(pathname)
   return <div className="app-shell">
     {chrome && <header className="topbar">
@@ -21,7 +21,7 @@ export function Shell() {
           <Icon size={18} />{label}
         </NavLink>)}
       </nav>
-      <span className="header-campus">{campusName} {mode === 'demo' && <span>· Provisional</span>}</span>
+      <span className="header-campus">{guest ? 'Guest session' : campusName} {mode === 'demo' && <span>· Provisional</span>}</span>
       <Link className="desktop-hide button button-primary" to="/hide"><Plus size={18} /> Hide</Link>
       <span className="mobile-count">{pathname.startsWith('/explore') ? `${treasures.filter(t => t.status === 'Active' && !t.hidden && t.place.mode === 'outdoor' && t.expires > now).length} active zones` : pathname === '/profile' ? campusName : `${treasures.filter(t => t.status === 'Claimed' && !t.hidden).length} documented`}</span>
     </header>}

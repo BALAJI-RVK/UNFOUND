@@ -21,12 +21,11 @@ function client() {
   if (!value) throw new Error('Service unavailable.')
   return value
 }
-async function invoke(action: 'request' | 'invite', body: object) {
-  const { data, error } = await client().functions.invoke(`onboarding/${action}`, { body })
+async function submitRequest(body: object) {
+  const { data, error } = await client().functions.invoke('onboarding/request', { body })
   if (error || !data) {
     const status = error && 'context' in error && error.context instanceof Response ? error.context.status : 0
-    throw new Error(status === 429 ? 'Too many attempts. Try again later.' : action === 'invite'
-      ? 'Invitation could not be completed. Check the status and retry after one minute.'
+    throw new Error(status === 429 ? 'Too many attempts. Try again later.'
       : 'Request could not be submitted. Check your details and connection.')
   }
   return data as { received?: boolean; delivery?: string }
@@ -37,7 +36,7 @@ async function checked<T>(operation: PromiseLike<{ data: T; error: unknown }>): 
   return data
 }
 export const onboarding = {
-  request: (fields: AccessFields) => invoke('request', fields),
+  request: (fields: AccessFields) => submitRequest(fields),
   requests: async (campus: string, offset: number) => z.array(requestSchema).parse(await checked(
     client().rpc('admin_access_requests', { p_campus: campus, p_offset: offset }))),
   students: async (campus: string, offset: number) => z.array(studentSchema).parse(await checked(
@@ -45,7 +44,6 @@ export const onboarding = {
   create: (campus: string, fields: AccessFields) => checked(client().rpc('admin_create_invitation', {
     p_campus: campus, p_name: fields.name, p_email: fields.email, p_student: fields.student,
   })),
-  invite: (campus: string, id: string) => invoke('invite', { campus, id }),
   reject: (campus: string, id: string) => checked(client().rpc('admin_reject_access', { p_campus: campus, p_id: id })),
   suspend: (campus: string, id: string) => checked(client().rpc('admin_suspend_student', { p_campus: campus, p_user: id })),
 }

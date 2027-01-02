@@ -8,6 +8,7 @@ const cardSchema = z.object({
   expires_at: z.string(), placement_type: z.enum(['outdoor', 'indoor']),
   zone_lon: z.number().nullable(), zone_lat: z.number().nullable(), radius: z.number().nullable(),
   building_id: z.string().nullable(), floor_id: z.string().nullable(), photo_id: z.string().nullable(),
+  building_name: z.string().nullable().optional(), floor_label: z.string().nullable().optional(),
   creator_name: z.string().nullable(), is_owner: z.boolean(), clues: z.array(z.string()).nullable(),
   claimed_by_me: z.boolean().optional(), hidden: z.boolean().optional(),
   my_claim_status: z.enum(['pending', 'confirmed', 'rejected']).nullable().optional(),

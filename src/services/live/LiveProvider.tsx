@@ -7,6 +7,8 @@ import type { Snapshot, TreasureService } from '../../demo/store'
 import { getSupabaseClient } from '../../lib/supabase'
 import { createBackendServices } from '../backend'
 import { accessSchema, cardToTreasure, parseCards, statsSchema, type LocationNames } from './models'
+import { GuestExperience } from '../../features/live/GuestExperience'
+import { LocationProvider } from '../../geo/location'
 
 type Backend = ReturnType<typeof createBackendServices>
 type Campus = { id: string; name: string; university_name: string }
@@ -99,7 +101,7 @@ function ConnectedProvider({ backend, children }: {
     }
     previouslyMember.current = member
   }, [member, uid, queryClient])
-  const publicRoute = pathname === '/auth' || pathname === '/auth/callback'
+  const publicRoute = pathname === '/auth' || pathname === '/auth/callback' || pathname === '/auth/activate'
   const membershipRoute = pathname === '/membership'
   const campusData = member && !publicRoute && !membershipRoute
   const locations = useQuery({
@@ -181,6 +183,7 @@ function ConnectedProvider({ backend, children }: {
     if (error) content = <main className="content-page"><h1>Campus data unavailable</h1><p role="alert">Check your connection and try again.</p><button className="button button-secondary" onClick={() => void refresh()}>Retry</button></main>
     else if (loading && !online) content = <main className="content-page"><h1>Connection required</h1><p role="alert">Reconnect to load your campus.</p></main>
     else if (loading) content = <main className="content-page" role="status" aria-busy="true"><div className="skeleton" /><p>Loading your campus…</p></main>
+    else if (!uid && ready && !membershipRoute) content = <LocationProvider demo={false}><GuestExperience /></LocationProvider>
     else if (!uid) content = <Navigate to="/auth" replace />
     else if (!member && !membershipRoute) content = <Navigate to="/membership" replace state={{ returnTo: pathname + search }} />
   }

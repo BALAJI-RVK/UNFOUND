@@ -5,6 +5,9 @@ import { Button, Field } from '../../components/ui'
 import { ErrorMessage } from '../../components/Screen'
 import { onboarding, type AccessFields } from '../../services/onboarding'
 import { accessFieldsSchema } from '../../services/onboarding-model'
+import { issueInvitation } from '../../services/access-gateway'
+import { getSupabaseClient } from '../../lib/supabase'
+import { z } from 'zod'
 
 export function AccessForm({ submit, label }: { submit: (fields: AccessFields) => Promise<void>; label: string }) {
   const [fields, setFields] = useState<AccessFields>({ name: '', email: '', student: '' })
@@ -53,19 +56,30 @@ export function ConfirmAction({ label, title, description, action, disabled = fa
   </Dialog.Root>
 }
 
-export function LiveOnboarding({ campus, user }: { campus: string; user: string }) {
+export function LiveOnboarding({ campus, user, jwt }: { campus: string; user: string; jwt: string }) {
   const query = useQueryClient()
   const [tab, setTab] = useState<'requests' | 'students' | 'invite'>('requests')
   const [offset, setOffset] = useState(0), [busy, setBusy] = useState(false), [notice, setNotice] = useState(''), [error, setError] = useState('')
+  const [link, setLink] = useState(''), [copied, setCopied] = useState(false)
   const key = ['live', user, 'onboarding', campus]
   const requests = useQuery({ queryKey: [...key, 'requests', offset], queryFn: () => onboarding.requests(campus, offset), enabled: tab === 'requests' })
   const students = useQuery({ queryKey: [...key, 'students', offset], queryFn: () => onboarding.students(campus, offset), enabled: tab === 'students' })
+  const invitations = useQuery({ queryKey: [...key, 'invitations'], queryFn: async () => {
+    const client = getSupabaseClient()
+    if (!client) throw new Error('Unavailable')
+    const { data, error } = await client.rpc('admin_manual_invitations', { p_campus: campus })
+    if (error) throw new Error('Unavailable')
+    return z.array(z.object({ id: z.string().uuid(), request_id: z.string().nullable(), target_user: z.string().nullable(),
+      kind: z.enum(['creator', 'recovery']), status: z.enum(['issued', 'redeeming', 'redeemed', 'revoked', 'failed', 'expired']),
+      expires_at: z.string() })).parse(data)
+  } })
   async function refresh() { await query.invalidateQueries({ queryKey: key }) }
-  async function send(id: string) {
-    setBusy(true); setError(''); setNotice('')
+  async function send(target: { request?: string; user?: string }) {
+    setBusy(true); setError(''); setNotice(''); setLink(''); setCopied(false)
     try {
-      const result = await onboarding.invite(campus, id)
-      setNotice(result.delivery === 'existing_account' ? 'Existing confirmed account checked.' : 'Invitation accepted by the email provider. Receipt is unverified.')
+      const result = await issueInvitation(jwt, campus, target)
+      setLink(location.origin + '/auth/activate#token=' + result.token); setCopied(false)
+      setNotice('Private link created. Share it securely before ' + new Date(result.expires_at).toLocaleTimeString() + '.')
     } catch (err) { setError(err instanceof Error ? err.message : 'Invitation failed.') }
     finally { setBusy(false); await refresh() }
   }
@@ -73,13 +87,19 @@ export function LiveOnboarding({ campus, user }: { campus: string; user: string 
     const id = await onboarding.create(campus, fields)
     if (!id) throw new Error('Invitation record could not be created.')
     setTab('requests'); setOffset(0)
-    await send(id)
+    await send({ request: id })
   }
   const active = tab === 'requests' ? requests : students
   return <section className="form-stack" aria-label="Student onboarding">
     <div className="chips">{(['requests', 'students', 'invite'] as const).map(t => <Button key={t} variant={tab === t ? 'primary' : 'secondary'}
       onClick={() => { setTab(t); setOffset(0); setNotice(''); setError('') }}>{t === 'requests' ? 'Access requests' : t === 'students' ? 'Students' : 'Direct invite'}</Button>)}</div>
     {notice && <p role="status">{notice}</p>}<ErrorMessage>{error}</ErrorMessage>
+    {link && <div className="outlined form-stack"><label className="field">Private activation link
+      <input readOnly value={link} onFocus={e => e.target.select()} /></label>
+      <div className="chips"><Button variant="secondary" onClick={async () => {
+        try { await navigator.clipboard.writeText(link); setCopied(true) } catch { setError('Copy unavailable. Select the link manually.') }
+      }}>{copied ? 'Copied' : 'Copy link'}</Button><Button variant="ghost" onClick={() => setLink('')}>Dismiss link</Button></div>
+      <p className="muted">Anyone with this link can activate the account. Share it privately.</p></div>}
     {tab === 'invite' ? <><h2>Invite a student</h2><AccessForm submit={direct} label="Create invitation" /></> : <>
       {active.isPending && <p role="status">Loading…</p>}
       {active.error && <><ErrorMessage>Unable to load this list.</ErrorMessage><Button variant="secondary" onClick={() => void active.refetch()}>Retry</Button></>}
@@ -87,10 +107,10 @@ export function LiveOnboarding({ campus, user }: { campus: string; user: string 
         <small className="accent">{r.status} · {r.activated ? 'Activated' : r.delivery}</small>
         <strong>{r.full_name}</strong><p className="muted">{r.email} · {r.student_id}</p>
         <div className="chips">{r.status === 'pending' && <>
-          <Button disabled={busy} onClick={() => void send(r.id)}>Approve & invite</Button>
+          <Button disabled={busy} onClick={() => void send({ request: r.id })}>Approve & create link</Button>
           <ConfirmAction label="Reject" title="Reject access request?" description="This request will be marked rejected. No invitation will be sent."
             action={async () => { await onboarding.reject(campus, r.id); await refresh() }} />
-        </>}{r.status === 'approved' && !r.activated && <Button variant="secondary" disabled={busy} onClick={() => void send(r.id)}>Retry invitation</Button>}</div>
+        </>}{r.status === 'approved' && !r.activated && <Button variant="secondary" disabled={busy} onClick={() => void send({ request: r.id })}>Regenerate link</Button>}</div>
       </article>)}
       {tab === 'students' && students.data?.map(s => <article className="outlined management-card" key={s.user_id}>
         <strong>{s.display_name}</strong><p className="muted">{s.email}{s.student_id ? ` · ${s.student_id}` : ''}</p>
@@ -98,10 +118,26 @@ export function LiveOnboarding({ campus, user }: { campus: string; user: string 
         {s.status === 'verified' && s.user_id !== user && <ConfirmAction label="Suspend access" title="Suspend campus access?"
           description="This immediately revokes access to protected campus resources, including existing sessions."
           action={async () => { await onboarding.suspend(campus, s.user_id); await refresh() }} />}
+        {s.status === 'verified' && !s.admin && s.user_id !== user && <ConfirmAction label="Issue recovery link"
+          title="Verify identity before recovery" description="Confirm the student's identity independently. This link can reset their password and revoke existing sessions."
+          action={async () => { await send({ user: s.user_id }) }} />}
       </article>)}
       {active.isSuccess && active.data.length === 0 && <p role="status">No entries.</p>}
       <div className="chips"><Button variant="secondary" disabled={!offset} onClick={() => setOffset(Math.max(0, offset - 100))}>Previous</Button>
         <Button variant="secondary" disabled={!active.data || active.data.length < 100} onClick={() => setOffset(offset + 100)}>Next</Button></div>
     </>}
+    <h2>Invitation status</h2>
+    {invitations.isPending && <p role="status">Loading invitations…</p>}
+    {invitations.error && <ErrorMessage>Unable to load invitations.</ErrorMessage>}
+    {invitations.data?.map(i => <article className="outlined management-card" key={i.id}>
+      <strong>{i.kind} · {i.status}</strong><small>Expires {new Date(i.expires_at).toLocaleString()}</small>
+      {i.status === 'issued' && <ConfirmAction label="Revoke link" title="Revoke invitation?"
+        description="The link will stop working immediately." action={async () => {
+          const client = getSupabaseClient()
+          const result = await client?.rpc('admin_revoke_manual_invitation', { p_campus: campus, p_id: i.id })
+          if (!result || result.error) throw new Error('Revocation failed.')
+          setLink(''); await refresh()
+        }} />}
+    </article>)}
   </section>
 }

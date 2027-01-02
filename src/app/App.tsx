@@ -8,6 +8,7 @@ import { Details } from '../features/treasures/Details'
 import { Claim, DiscoverySuccess, PublishConfirmation } from '../features/discovery/Claim'
 import { Archive, Profile, MyTreasures, Auth, Moderation } from '../features/profile/AccountScreens'
 const AuthCallback = lazy(() => import('../features/live/LiveAccount').then(m => ({ default: m.AuthCallback })))
+const Activate = lazy(() => import('../features/live/ManualActivation').then(m => ({ default: m.Activate })))
 const LiveAuth = lazy(() => import('../features/live/LiveAccount').then(m => ({ default: m.LiveAuth })))
 const LiveModeration = lazy(() => import('../features/live/LiveAccount').then(m => ({ default: m.LiveModeration })))
 const LiveProfile = lazy(() => import('../features/live/LiveAccount').then(m => ({ default: m.LiveProfile })))
@@ -36,6 +37,7 @@ export function App({ live }: { live: boolean }) {
     <Route path="moderation" element={live ? <LiveModeration /> : <Moderation />} />
     <Route path="auth" element={live ? <LiveAuth /> : <Auth />} />
     {live && <Route path="auth/callback" element={<AuthCallback />} />}
+    {live && <Route path="auth/activate" element={<Activate />} />}
     {live && <Route path="membership" element={<Membership />} />}
     <Route path="*" element={<Screen title="Page not found"><p>This page is unavailable.</p><ActionLink to="/explore">Return to explore</ActionLink></Screen>} />
   </Route></Routes>
